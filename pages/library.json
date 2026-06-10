@@ -1,5 +1,35 @@
 {
-  "arch":    { "file": "homelab-architecture.html", "title": "Homelab Architecture",  "aliases": ["architecture", "homelab"] },
-  "network": { "file": "network-topology.html",     "title": "Network Topology",     "aliases": ["net", "topology"] },
-  "obs":     { "file": "observability-flow.html",    "title": "Observability Flow",   "aliases": ["observability", "metrics", "alloy"] }
+  "arch": {
+    "file": "homelab-architecture.html",
+    "title": "Homelab Architecture",
+    "aliases": [
+      "architecture",
+      "homelab"
+    ]
+  },
+  "network": {
+    "file": "network-topology.html",
+    "title": "Network Topology",
+    "aliases": [
+      "net",
+      "topology"
+    ]
+  },
+  "obs": {
+    "file": "observability-flow.html",
+    "title": "Observability Flow",
+    "aliases": [
+      "observability",
+      "metrics",
+      "alloy"
+    ]
+  },
+  "uplink": {
+    "file": "uplink-throughput.html",
+    "title": "Network Throughput (12h)",
+    "aliases": [
+      "throughput",
+      "uplink-12h"
+    ]
+  }
 }
