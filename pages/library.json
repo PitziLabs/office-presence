@@ -32,5 +32,13 @@
       "wan",
       "uplink-12h"
     ]
+  },
+  "nas": {
+    "file": "nas-throughput.html",
+    "title": "NAS Network Throughput (3d)",
+    "aliases": [
+      "neptune",
+      "nas-net"
+    ]
   }
 }
