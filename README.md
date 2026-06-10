@@ -45,6 +45,7 @@ kiosk page arch            # serve a library page — offline Mermaid, snapshot 
 kiosk page network --open  # ...and open the captured frame locally
 kiosk url nullschool       # show a saved favorite URL, fullscreen
 kiosk show https://…       # show any http(s) URL, fullscreen
+kiosk save-url up https://grafana/d/…  "Uplink 12h"   # file for fast recall
 
 kiosk snap --open          # grab the current frame → ./kiosk-<UTC>.png
 kiosk state                # what's on screen + web-server status
@@ -79,8 +80,10 @@ it's instant next time.
 
 ### URLs (`urls.json`)
 
-Named external favorites for `kiosk url <name>` — add an entry with `url`,
-`title`, and optional `aliases`.
+Named external favorites for `kiosk url <name>` — `kiosk save-url NAME URL
+[TITLE]` adds/updates an entry (preserving any `aliases`); commit to keep it.
+This is the "file it for fast recall" step: a Grafana deeplink, a Firewalla
+view, anything Claude showed once becomes one word next time.
 
 ## Roadmap
 

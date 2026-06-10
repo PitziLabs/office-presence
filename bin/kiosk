@@ -6,6 +6,7 @@
 #   kiosk page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
 #   kiosk url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
 #   kiosk show  URL  [opts]   Show any http(s) URL, fullscreen.
+#   kiosk save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
 #   kiosk list                List library pages + URL favorites.
 #   kiosk snap  [--open]      Grab the current frame → ./kiosk-<UTC>.png.
 #   kiosk home                Snap back to the household HA dashboard.
@@ -50,7 +51,7 @@ DO_OPEN=0
 URL=""   # set before point_kiosk()
 
 die() { echo "kiosk: $*" >&2; exit 1; }
-usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { awk 'NR==1{next} /^#/{sub(/^# ?/,"");print;next} {exit}' "$0"; }
 
 # ---- manifest resolution ----------------------------------------------------
 resolve_page() {  # name|alias → filename, or die
@@ -168,10 +169,29 @@ show_url() {  # $1 = url
   echo "kiosk: showing $1"
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
+save_url() {  # NAME URL [TITLE...] → add/update a urls.json favorite
+  local name="${1:-}" url="${2:-}" title=""
+  [[ $# -ge 2 ]] && { shift 2; title="$*"; }
+  [[ -n "$name" && -n "$url" ]] || die "usage: kiosk save-url NAME URL [TITLE...]"
+  [[ "$url" =~ ^https?:// ]] || die "URL must start with http(s)://: $url"
+  python3 - "$URLS" "$name" "$url" "$title" <<'PY'
+import json, os, sys
+path, name, url, title = sys.argv[1:5]
+lib = json.load(open(path)) if os.path.exists(path) else {}
+entry = lib.get(name, {})          # preserve existing aliases on update
+entry["url"] = url
+entry["title"] = title or entry.get("title") or name
+lib[name] = entry
+with open(path, "w") as f:
+    json.dump(lib, f, indent=2); f.write("\n")
+print(f"kiosk: filed '{name}' -> {url}")
+PY
+  echo "kiosk: saved to urls.json — commit office-presence to keep it. Recall: kiosk url ${name}"
+}
 
 # ---- dispatch ---------------------------------------------------------------
 cmd="${1:-help}"; shift || true
-POS=""
+POSARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --open)               DO_OPEN=1 ;;
@@ -180,15 +200,16 @@ while [[ $# -gt 0 ]]; do
     --port)               PORT="${2:?--port needs a value}"; shift ;;
     -h|--help)            usage; exit 0 ;;
     -*)                   die "unknown option: $1" ;;
-    *)                    POS="$1" ;;
+    *)                    POSARGS+=("$1") ;;
   esac
   shift
 done
 
 case "$cmd" in
-  page)  [[ -n "$POS" ]] || die "usage: kiosk page NAME"; serve_page "$POS" ;;
-  url)   [[ -n "$POS" ]] || die "usage: kiosk url NAME";  show_url "$(resolve_url "$POS")" ;;
-  show)  [[ -n "$POS" ]] || die "usage: kiosk show URL";  show_url "$POS" ;;
+  page)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk page NAME"; serve_page "${POSARGS[0]}" ;;
+  url)   [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk url NAME";  show_url "$(resolve_url "${POSARGS[0]}")" ;;
+  show)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk show URL";  show_url "${POSARGS[0]}" ;;
+  save-url) save_url "${POSARGS[@]:-}" ;;
   list)  list_all ;;
   snap)  snapshot ;;
   home)  "${SSH[@]}" "kiosk-show --dashboard" ;;
