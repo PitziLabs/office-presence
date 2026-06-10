@@ -26,9 +26,10 @@
   },
   "uplink": {
     "file": "uplink-throughput.html",
-    "title": "Network Throughput (12h)",
+    "title": "Main Uplink \u2014 Comcast (WAN)",
     "aliases": [
       "throughput",
+      "wan",
       "uplink-12h"
     ]
   }
