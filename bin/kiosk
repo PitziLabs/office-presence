@@ -9,6 +9,7 @@
 #   kiosk save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
 #   kiosk list                List library pages + URL favorites.
 #   kiosk snap  [--open]      Grab the current frame → ./kiosk-<UTC>.png.
+#   kiosk verify [--open]     Frame + intended-vs-loaded URL, for a Claude vision check.
 #   kiosk home                Snap back to the household HA dashboard.
 #   kiosk stop                Stop the web server and snap back home.
 #   kiosk state               Print kiosk + web-server state.
@@ -153,6 +154,40 @@ snapshot() {
     echo "kiosk: snapshot failed (is snapshot-server healthy on pve2?)" >&2
   fi
 }
+resolve_friendly() {  # url → "Title  [kiosk page/url NAME]" or "" if unknown
+  python3 - "$LIBRARY" "$URLS" "$1" <<'PY'
+import json, sys
+def load(p):
+    try: return json.load(open(p))
+    except Exception: return {}
+lib, urls, url = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3]
+for k, v in lib.items():
+    if url.endswith("/" + v["file"]):
+        print(f'{v["title"]}  [kiosk page {k}]'); sys.exit(0)
+for k, v in urls.items():
+    if v.get("url") == url:
+        print(f'{v["title"]}  [kiosk url {k}]'); sys.exit(0)
+print("")
+PY
+}
+verify_display() {
+  # On-demand vision check: report what the display SHOULD show (intended URL,
+  # resolved to a friendly name) vs what Chromium actually loaded, plus a frame
+  # to eyeball. systemd's Restart=always already covers crashes; this catches
+  # the states it can't — a stale Grafana login, blank/error page, wrong URL.
+  local expected actual friendly drift
+  expected=$("${SSH[@]}" "sed -n 's/^KIOSK_URL=//p' /etc/default/dashboard-kiosk 2>/dev/null | tail -n1" || true)
+  actual=$("${SSH[@]}" "pgrep -a chromium | grep -oE 'https?://[^ ]+' | head -1" || true)
+  [[ -n "$expected" ]] || expected="(no state file — default dashboard)"
+  friendly=$(resolve_friendly "$expected"); [[ -n "$friendly" ]] || friendly="(unrecognised — ad-hoc URL)"
+  [[ "$expected" == "$actual" ]] && drift="MATCH" || drift="DRIFT — loaded != intended"
+  echo "expected : ${friendly}"
+  echo "           ${expected}"
+  echo "loaded   : ${actual:-<none / not running>}"
+  echo "url check: ${drift}"
+  snapshot
+  echo "→ Read the PNG and confirm it shows the expected content (not a Grafana login wall, blank, or error)."
+}
 
 serve_page() {  # $1 = name|alias
   local file; file=$(resolve_page "$1")
@@ -212,6 +247,7 @@ case "$cmd" in
   save-url) save_url "${POSARGS[@]:-}" ;;
   list)  list_all ;;
   snap)  snapshot ;;
+  verify) verify_display ;;
   home)  "${SSH[@]}" "kiosk-show --dashboard" ;;
   stop)  "${SSH[@]}" "kiosk-show --dashboard; systemctl stop ${WWW_UNIT}.service 2>/dev/null; systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null; rm -rf ${CONTENT_DIR}; echo 'kiosk: stopped web server, snapped back to dashboard'" ;;
   state) "${SSH[@]}" "kiosk-show --show; echo '--- web server ---'; systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;

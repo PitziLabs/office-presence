@@ -48,10 +48,18 @@ kiosk show https://…       # show any http(s) URL, fullscreen
 kiosk save-url up https://grafana/d/…  "Uplink 12h"   # file for fast recall
 
 kiosk snap --open          # grab the current frame → ./kiosk-<UTC>.png
+kiosk verify --open        # frame + intended-vs-loaded URL — Read the PNG to confirm it's right
 kiosk state                # what's on screen + web-server status
 kiosk home                 # snap back to the household HA dashboard
 kiosk stop                 # ...and stop the page web server
 ```
+
+`kiosk verify` is the **on-demand vision check**: it prints what the display
+*should* show (the intended URL, resolved to a library/favorite name) vs what
+Chromium actually loaded, and captures a frame. A Claude session then Reads the
+PNG and confirms it's roughly right — catching a stale Grafana login, a blank
+or error page, or a wrong URL that systemd's `Restart=always` can't see (it
+only knows the process is alive, not what's on screen).
 
 Options on `page`/`url`/`show`: `--open`, `--no-snap`, `--settle SECS` (bump for
 heavy WebGL), `--port N`.
