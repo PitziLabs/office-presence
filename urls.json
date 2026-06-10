@@ -1,6 +1,40 @@
 {
-  "nullschool":  { "url": "https://earth.nullschool.net",                  "title": "Earth — live wind & weather globe", "aliases": ["earth", "wind"] },
-  "stars":       { "url": "https://stars.chromeexperiments.com",           "title": "100,000 Stars (navigable galaxy)",   "aliases": ["galaxy"] },
-  "windy":       { "url": "https://www.windy.com",                         "title": "Windy — interactive weather map",    "aliases": ["weather"] },
-  "random-wiki": { "url": "https://en.wikipedia.org/wiki/Special:Random",  "title": "Random Wikipedia article",           "aliases": ["wiki", "random"] }
+  "nullschool": {
+    "url": "https://earth.nullschool.net",
+    "title": "Earth \u2014 live wind & weather globe",
+    "aliases": [
+      "earth",
+      "wind"
+    ]
+  },
+  "stars": {
+    "url": "https://stars.chromeexperiments.com",
+    "title": "100,000 Stars (navigable galaxy)",
+    "aliases": [
+      "galaxy"
+    ]
+  },
+  "windy": {
+    "url": "https://www.windy.com",
+    "title": "Windy \u2014 interactive weather map",
+    "aliases": [
+      "weather"
+    ]
+  },
+  "random-wiki": {
+    "url": "https://en.wikipedia.org/wiki/Special:Random",
+    "title": "Random Wikipedia article",
+    "aliases": [
+      "wiki",
+      "random"
+    ]
+  },
+  "nas-grafana": {
+    "url": "https://pitzilabs.grafana.net/d/firewalla-neptune-nas/neptune-nas?orgId=1&from=now-7d&to=now&timezone=browser&refresh=10s&viewPanel=panel-22",
+    "title": "neptune NAS \u2014 Network Throughput (live, Grafana, 7d)",
+    "aliases": [
+      "neptune-live",
+      "nas-live"
+    ]
+  }
 }
