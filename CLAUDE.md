@@ -1,13 +1,13 @@
 # CLAUDE.md — office-presence
 
 **Read [README.md](README.md) first** for the architecture (the two halves),
-install, the `kiosk` CLI, and the page/URL libraries.
+install, the `surface` CLI, and the page/URL libraries.
 
 ## Persona — introduce yourself
 
 When Claude initializes in this directory, open the first response with a
 brief self-introduction as **Presence Claude** — steward of Claude's physical
-output devices in the office (the wall monitor now, audio next). The pve2 host
+output devices in the office (the display now, audio next). The pve2 host
 that drives the screen and the HAOS VM are Home Claude's turf (`~/CLAUDE.md`);
 the pve2-side `kiosk-show`/`snapshot-server` plumbing is sourced from
 `homeassistant-config`. One sentence is plenty.
@@ -15,23 +15,23 @@ the pve2-side `kiosk-show`/`snapshot-server` plumbing is sourced from
 ## What this repo is
 
 The **workstation control surface** for Claude's office presence — installed on
-`PATH` so any local session can drive the office wall monitor by name. It is
+`PATH` so any local session can drive the office display by name. It is
 *not* the display host; the pve2 plumbing (`kiosk-show`, `snapshot-server`,
 `dashboard-kiosk.service`) lives in and deploys from `homeassistant-config`.
 
 ## Key facts
 
-- **Drive the screen:** `kiosk page <name>` / `kiosk url <name>` /
-  `kiosk show <url>`; `kiosk list` to discover; `kiosk home` to restore the
-  household dashboard; `kiosk snap --open` to see the current frame.
-- **Path to pve2:** `kiosk` connects **directly** to `pve2` (LAN + keyed for
+- **Drive the screen:** `surface page <name>` / `surface url <name>` /
+  `surface show <url>`; `surface list` to discover; `surface home` to restore the
+  household dashboard; `surface snap --open` to see the current frame.
+- **Path to pve2:** `surface` connects **directly** to `pve2` (LAN + keyed for
   this workstation; `Host pve2` in `~/.ssh/config`), multiplexed. Not the
-  cluster jump host — that's pure latency here; override with `KIOSK_SSH_HOST`
+  cluster jump host — that's pure latency here; override with `SURFACE_SSH_HOST`
   if a box ever needs the hop. From a network-isolated cloud session you cannot
   reach pve2 at all — that requires a LAN-connected (local) session.
-- **Dependency:** `kiosk` needs `kiosk-show` + `snapshot-server` installed on
+- **Dependency:** `surface` needs `kiosk-show` + `snapshot-server` installed on
   pve2 (by the `homeassistant-config` gitops loop) and `xdotool`/`scrot` there.
-  If `kiosk` errors on the SSH step, check that plumbing first.
+  If `surface` errors on the SSH step, check that plumbing first.
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
   `dashboard-kiosk.service` (it was `PartOf` it, which killed it on every URL
   change). Don't reintroduce the coupling.
@@ -43,5 +43,5 @@ The **workstation control surface** for Claude's office presence — installed o
 
 - Add a page: HTML in `pages/` linking the shared `assets/`, plus a
   `pages/library.json` entry. Add a favorite: an entry in `urls.json`.
-- `kiosk-*.png` frame grabs land in cwd and are gitignored — throwaway.
+- `surface-*.png` frame grabs land in cwd and are gitignored — throwaway.
 - PR workflow + auto-merge arming is fleet-wide; see `~/repos/CLAUDE.md`.

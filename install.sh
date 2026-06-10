@@ -5,6 +5,8 @@ set -euo pipefail
 DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 BIN="${HOME}/.local/bin"
 mkdir -p "$BIN"
+# Retire the legacy 'kiosk' symlink (the CLI is now 'surface').
+[ -L "$BIN/kiosk" ] && rm -f "$BIN/kiosk" || true
 for tool in "$DIR"/bin/*; do
   name="$(basename "$tool")"
   ln -sf "$tool" "${BIN}/${name}"

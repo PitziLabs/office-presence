@@ -1,6 +1,6 @@
-/* Shared Mermaid init for kiosk library pages. Loaded AFTER
+/* Shared Mermaid init for surface library pages. Loaded AFTER
    assets/mermaid.min.js (the vendored global build), so `mermaid` exists.
-   useMaxWidth:false lets the SVG scale up to fill the panel (see kiosk.css). */
+   useMaxWidth:false lets the SVG scale up to fill the panel (see surface.css). */
 mermaid.initialize({
   startOnLoad: true,
   theme: 'dark',

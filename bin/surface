@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# kiosk — drive the office wall monitor (pve2 HDMI) from the workstation.
+# surface — drive the office display (pve2 HDMI) from the workstation.
 # Claude's primary office-presence output channel; see README.md.
 #
 # Subcommands:
-#   kiosk page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
-#   kiosk url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
-#   kiosk show  URL  [opts]   Show any http(s) URL, fullscreen.
-#   kiosk save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
-#   kiosk list                List library pages + URL favorites.
-#   kiosk snap  [--open]      Grab the current frame → ./kiosk-<UTC>.png.
-#   kiosk verify [--open]     Frame + intended-vs-loaded URL, for a Claude vision check.
-#   kiosk home                Snap back to the household HA dashboard.
-#   kiosk stop                Stop the web server and snap back home.
-#   kiosk state               Print kiosk + web-server state.
-#   kiosk help                This message.
+#   surface page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
+#   surface url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
+#   surface show  URL  [opts]   Show any http(s) URL, fullscreen.
+#   surface save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
+#   surface list                List library pages + URL favorites.
+#   surface snap  [--open]      Grab the current frame → ./surface-<UTC>.png.
+#   surface verify [--open]     Frame + intended-vs-loaded URL, for a Claude vision check.
+#   surface home                Snap back to the household HA dashboard.
+#   surface stop                Stop the web server and snap back home.
+#   surface state               Print surface + web-server state.
+#   surface help                This message.
 #
 # Options: --open (xdg-open the snapshot), --no-snap, --settle SECS, --port N
 #
@@ -24,13 +24,13 @@ set -euo pipefail
 
 # Connect straight to pve2 — it's on the LAN and keyed for this workstation
 # (see the `Host pve2` stanza in ~/.ssh/config), so the cluster jump host is
-# pure latency here. Override KIOSK_SSH_HOST for a box that needs the hop;
+# pure latency here. Override SURFACE_SSH_HOST for a box that needs the hop;
 # put any ProxyJump in ~/.ssh/config rather than hard-coding it here.
-readonly SSH_HOST="${KIOSK_SSH_HOST:-pve2}"
+readonly SSH_HOST="${SURFACE_SSH_HOST:-pve2}"
 # Multiplex: the ~6 SSH calls in one command share a single connection, and
 # ControlPersist keeps it briefly so back-to-back invocations reuse it too.
 SSH=(ssh -o ConnectTimeout=4 -o BatchMode=yes
-     -o ControlMaster=auto -o "ControlPath=${TMPDIR:-/tmp}/kiosk-cm-%C" -o ControlPersist=20
+     -o ControlMaster=auto -o "ControlPath=${TMPDIR:-/tmp}/surface-cm-%C" -o ControlPersist=20
      "$SSH_HOST")
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -49,9 +49,9 @@ PORT=8088
 SETTLE=7
 DO_SNAP=1
 DO_OPEN=0
-URL=""   # set before point_kiosk()
+URL=""   # set before point_surface()
 
-die() { echo "kiosk: $*" >&2; exit 1; }
+die() { echo "surface: $*" >&2; exit 1; }
 usage() { awk 'NR==1{next} /^#/{sub(/^# ?/,"");print;next} {exit}' "$0"; }
 
 # ---- manifest resolution ----------------------------------------------------
@@ -69,7 +69,7 @@ for v in lib.values():
 sys.exit(1)
 PY
   ); then
-    die "unknown page '$1' — try: kiosk list"
+    die "unknown page '$1' — try: surface list"
   fi
   [[ -f "${PAGES_DIR}/${file}" ]] || die "manifest points at a missing file: ${file}"
   printf '%s' "$file"
@@ -89,14 +89,14 @@ for v in lib.values():
 sys.exit(1)
 PY
   ); then
-    die "unknown url '$1' — try: kiosk list"
+    die "unknown url '$1' — try: surface list"
   fi
   printf '%s' "$url"
 }
 
 list_all() {
   if [[ -f "$LIBRARY" ]]; then
-    echo "Pages  (kiosk page NAME):"
+    echo "Pages  (surface page NAME):"
     python3 - "$LIBRARY" <<'PY'
 import json, sys
 lib = json.load(open(sys.argv[1])); w = max((len(k) for k in lib), default=0)
@@ -107,7 +107,7 @@ PY
   fi
   if [[ -f "$URLS" ]]; then
     echo
-    echo "URLs   (kiosk url NAME):"
+    echo "URLs   (surface url NAME):"
     python3 - "$URLS" <<'PY'
 import json, sys
 lib = json.load(open(sys.argv[1])); w = max((len(k) for k in lib), default=0)
@@ -128,14 +128,14 @@ start_www() {
     systemctl stop ${WWW_UNIT}.service 2>/dev/null || true
     systemd-run --unit=${WWW_UNIT} --collect \
       /usr/bin/python3 -m http.server ${PORT} --bind 0.0.0.0 --directory ${CONTENT_DIR} >/dev/null
-    echo 'kiosk: serving ${CONTENT_DIR} on :${PORT}'
+    echo 'surface: serving ${CONTENT_DIR} on :${PORT}'
   "
 }
-point_kiosk() {  # uses global $URL
+point_surface() {  # uses global $URL
   local current
   current=$("${SSH[@]}" "kiosk-show --show 2>/dev/null | sed -n 's/^KIOSK_URL=//p'" || true)
   if [[ "$current" == "$URL" ]]; then
-    echo "kiosk: already on ${URL} — refreshing (F5)"
+    echo "surface: already on ${URL} — refreshing (F5)"
     "${SSH[@]}" "DISPLAY=:0 XAUTHORITY=/root/.Xauthority xdotool key F5" || true
   else
     "${SSH[@]}" "kiosk-show --kiosk '${URL}'"
@@ -144,17 +144,17 @@ point_kiosk() {  # uses global $URL
 snapshot() {
   # Fetched THROUGH the ssh jump (curl on pve2 → stdout), independent of
   # workstation→pve2 routing. Re-ensure the snapshot server is up first.
-  local out; out="kiosk-$(date -u +%Y%m%dT%H%M%SZ).png"
+  local out; out="surface-$(date -u +%Y%m%dT%H%M%SZ).png"
   "${SSH[@]}" "systemctl is-active --quiet ${SNAP_UNIT} || systemctl start ${SNAP_UNIT}" 2>/dev/null || true
   if "${SSH[@]}" "curl -fsS http://localhost:${SNAP_PORT}/" > "$out" 2>/dev/null && [[ -s "$out" ]]; then
-    echo "kiosk: snapshot → ${out} ($(stat -c%s "$out") bytes)"
+    echo "surface: snapshot → ${out} ($(stat -c%s "$out") bytes)"
     [[ "$DO_OPEN" == 1 ]] && command -v xdg-open >/dev/null && xdg-open "$out" >/dev/null 2>&1 || true
   else
     rm -f "$out"
-    echo "kiosk: snapshot failed (is snapshot-server healthy on pve2?)" >&2
+    echo "surface: snapshot failed (is snapshot-server healthy on pve2?)" >&2
   fi
 }
-resolve_friendly() {  # url → "Title  [kiosk page/url NAME]" or "" if unknown
+resolve_friendly() {  # url → "Title  [surface page/url NAME]" or "" if unknown
   python3 - "$LIBRARY" "$URLS" "$1" <<'PY'
 import json, sys
 def load(p):
@@ -163,10 +163,10 @@ def load(p):
 lib, urls, url = load(sys.argv[1]), load(sys.argv[2]), sys.argv[3]
 for k, v in lib.items():
     if url.endswith("/" + v["file"]):
-        print(f'{v["title"]}  [kiosk page {k}]'); sys.exit(0)
+        print(f'{v["title"]}  [surface page {k}]'); sys.exit(0)
 for k, v in urls.items():
     if v.get("url") == url:
-        print(f'{v["title"]}  [kiosk url {k}]'); sys.exit(0)
+        print(f'{v["title"]}  [surface url {k}]'); sys.exit(0)
 print("")
 PY
 }
@@ -191,23 +191,23 @@ verify_display() {
 
 serve_page() {  # $1 = name|alias
   local file; file=$(resolve_page "$1")
-  echo "kiosk: page '$1' → ${file}"
+  echo "surface: page '$1' → ${file}"
   push_dir "$PAGES_DIR"
   start_www
   URL="http://localhost:${PORT}/${file}"
-  point_kiosk
+  point_surface
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
 show_url() {  # $1 = url
   [[ "$1" =~ ^https?:// ]] || die "URL must start with http(s)://: $1"
   "${SSH[@]}" "kiosk-show --kiosk '$1'"
-  echo "kiosk: showing $1"
+  echo "surface: showing $1"
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
 save_url() {  # NAME URL [TITLE...] → add/update a urls.json favorite
   local name="${1:-}" url="${2:-}" title=""
   [[ $# -ge 2 ]] && { shift 2; title="$*"; }
-  [[ -n "$name" && -n "$url" ]] || die "usage: kiosk save-url NAME URL [TITLE...]"
+  [[ -n "$name" && -n "$url" ]] || die "usage: surface save-url NAME URL [TITLE...]"
   [[ "$url" =~ ^https?:// ]] || die "URL must start with http(s)://: $url"
   python3 - "$URLS" "$name" "$url" "$title" <<'PY'
 import json, os, sys
@@ -219,9 +219,9 @@ entry["title"] = title or entry.get("title") or name
 lib[name] = entry
 with open(path, "w") as f:
     json.dump(lib, f, indent=2); f.write("\n")
-print(f"kiosk: filed '{name}' -> {url}")
+print(f"surface: filed '{name}' -> {url}")
 PY
-  echo "kiosk: saved to urls.json — commit office-presence to keep it. Recall: kiosk url ${name}"
+  echo "surface: saved to urls.json — commit office-presence to keep it. Recall: surface url ${name}"
 }
 
 # ---- dispatch ---------------------------------------------------------------
@@ -241,16 +241,16 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$cmd" in
-  page)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk page NAME"; serve_page "${POSARGS[0]}" ;;
-  url)   [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk url NAME";  show_url "$(resolve_url "${POSARGS[0]}")" ;;
-  show)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: kiosk show URL";  show_url "${POSARGS[0]}" ;;
+  page)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface page NAME"; serve_page "${POSARGS[0]}" ;;
+  url)   [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface url NAME";  show_url "$(resolve_url "${POSARGS[0]}")" ;;
+  show)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface show URL";  show_url "${POSARGS[0]}" ;;
   save-url) save_url "${POSARGS[@]:-}" ;;
   list)  list_all ;;
   snap)  snapshot ;;
   verify) verify_display ;;
   home)  "${SSH[@]}" "kiosk-show --dashboard" ;;
-  stop)  "${SSH[@]}" "kiosk-show --dashboard; systemctl stop ${WWW_UNIT}.service 2>/dev/null; systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null; rm -rf ${CONTENT_DIR}; echo 'kiosk: stopped web server, snapped back to dashboard'" ;;
+  stop)  "${SSH[@]}" "kiosk-show --dashboard; systemctl stop ${WWW_UNIT}.service 2>/dev/null; systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null; rm -rf ${CONTENT_DIR}; echo 'surface: stopped web server, snapped back to dashboard'" ;;
   state) "${SSH[@]}" "kiosk-show --show; echo '--- web server ---'; systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;
   help|-h|--help) usage ;;
-  *)     die "unknown command '$cmd' — try: kiosk help" ;;
+  *)     die "unknown command '$cmd' — try: surface help" ;;
 esac

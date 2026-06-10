@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PitziLabs Homelab — Network Topology</title>
-<link rel="stylesheet" href="assets/kiosk.css">
+<link rel="stylesheet" href="assets/surface.css">
 </head>
 <body>
   <div class="wrap">
@@ -26,7 +26,7 @@ flowchart LR
     subgraph INFRA["Infrastructure"]
       direction TB
       PVE["pve · .8"]:::node
-      PVE2["pve2 · .7 — kiosk host"]:::kiosk
+      PVE2["pve2 · .7 — surface host"]:::surface
       PVE3["pve3 · .55"]:::node
       PVE4["pve4 · .210"]:::node
       PVE5["pve5 · .230"]:::node
@@ -50,7 +50,7 @@ flowchart LR
   classDef wan   fill:#1b2740,stroke:#3f6296,color:#cfe0ff,stroke-width:1px;
   classDef fw    fill:#3a2330,stroke:#e06b8b,color:#ffd7e2,stroke-width:2px;
   classDef node  fill:#16233c,stroke:#4f7fc4,color:#dce8fb,stroke-width:1.5px;
-  classDef kiosk fill:#2a2a14,stroke:#ffcf5c,color:#fff4d0,stroke-width:2.5px;
+  classDef surface fill:#2a2a14,stroke:#ffcf5c,color:#fff4d0,stroke-width:2.5px;
   classDef guest fill:#13283a,stroke:#56b0d6,color:#d5eefb,stroke-width:1px;
   classDef nas   fill:#241d33,stroke:#a98be0,color:#ecdfff,stroke-width:1.5px;
   classDef vlan  fill:#1a1f2e,stroke:#5a6478,color:#9aa6bd,stroke-width:1px,stroke-dasharray:4 3;
@@ -58,7 +58,7 @@ flowchart LR
     </div>
 
     <footer>
-      <span>Rendered by <strong style="color:#cdd9e8">Claude</strong> · <code>kiosk page network</code></span>
+      <span>Rendered by <strong style="color:#cdd9e8">Claude</strong> · <code>surface page network</code></span>
       <span class="pill">source of truth: <strong>~/CLAUDE.md</strong> homelab inventory</span>
     </footer>
   </div>

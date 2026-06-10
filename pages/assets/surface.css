@@ -1,4 +1,4 @@
-/* Shared kiosk page theme — dark wall-display aesthetic for the 2560x1440
+/* Shared surface page theme — dark display aesthetic for the 2560x1440
    office monitor. Pages link this + assets/mermaid.min.js + mermaid-init.js
    and supply only a <header>, a .mermaid graph, and a <footer>. */
 :root { color-scheme: dark; }
