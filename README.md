@@ -20,7 +20,11 @@ by name, every session.
 | **Display host plumbing** | pve2, deployed by [`homeassistant-config`](https://github.com/PitziLabs/homeassistant-config) gitops | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the household-dashboard runner) |
 
 `kiosk` is the workstation half only — it drives the pve2-resident `kiosk-show`
-over SSH (`ssh -J root@pve.local root@pve2`). The pve2 plumbing stays in
+over SSH, **directly** to `pve2` (it's on the LAN and keyed for this
+workstation; see the `Host pve2` stanza in `~/.ssh/config`), with connection
+multiplexing so the ~6 calls per command share one connection. Set
+`KIOSK_SSH_HOST` to override the target from a box that needs the cluster jump
+host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing stays in
 `homeassistant-config` because it also renders the household dashboard and is
 gitops-deployed there; this repo depends on it being present.
 

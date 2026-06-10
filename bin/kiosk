@@ -20,9 +20,16 @@
 # loop). This tool is the workstation half only.
 set -euo pipefail
 
-readonly REMOTE="root@pve2"
-readonly JUMP="root@pve.local"
-SSH=(ssh -J "$JUMP" -o ConnectTimeout=4 -o BatchMode=yes "$REMOTE")
+# Connect straight to pve2 — it's on the LAN and keyed for this workstation
+# (see the `Host pve2` stanza in ~/.ssh/config), so the cluster jump host is
+# pure latency here. Override KIOSK_SSH_HOST for a box that needs the hop;
+# put any ProxyJump in ~/.ssh/config rather than hard-coding it here.
+readonly SSH_HOST="${KIOSK_SSH_HOST:-pve2}"
+# Multiplex: the ~6 SSH calls in one command share a single connection, and
+# ControlPersist keeps it briefly so back-to-back invocations reuse it too.
+SSH=(ssh -o ConnectTimeout=4 -o BatchMode=yes
+     -o ControlMaster=auto -o "ControlPath=${TMPDIR:-/tmp}/kiosk-cm-%C" -o ControlPersist=20
+     "$SSH_HOST")
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 REPO_DIR="$(cd "$(dirname "$SELF")/.." && pwd)"

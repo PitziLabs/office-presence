@@ -24,9 +24,11 @@ The **workstation control surface** for Claude's office presence — installed o
 - **Drive the screen:** `kiosk page <name>` / `kiosk url <name>` /
   `kiosk show <url>`; `kiosk list` to discover; `kiosk home` to restore the
   household dashboard; `kiosk snap --open` to see the current frame.
-- **Path to pve2:** everything goes over `ssh -J root@pve.local root@pve2`.
-  From a network-isolated cloud session you cannot reach it — that requires a
-  LAN-connected (local) session.
+- **Path to pve2:** `kiosk` connects **directly** to `pve2` (LAN + keyed for
+  this workstation; `Host pve2` in `~/.ssh/config`), multiplexed. Not the
+  cluster jump host — that's pure latency here; override with `KIOSK_SSH_HOST`
+  if a box ever needs the hop. From a network-isolated cloud session you cannot
+  reach pve2 at all — that requires a LAN-connected (local) session.
 - **Dependency:** `kiosk` needs `kiosk-show` + `snapshot-server` installed on
   pve2 (by the `homeassistant-config` gitops loop) and `xdotool`/`scrot` there.
   If `kiosk` errors on the SSH step, check that plumbing first.
