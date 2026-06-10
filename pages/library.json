@@ -35,7 +35,7 @@
   },
   "nas": {
     "file": "nas-throughput.html",
-    "title": "NAS Network Throughput (3d)",
+    "title": "NAS Network Throughput (7d)",
     "aliases": [
       "neptune",
       "nas-net"
