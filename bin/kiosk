@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# kiosk — drive the office wall monitor (pve2 HDMI) from the workstation.
+# Claude's primary office-presence output channel; see README.md.
+#
+# Subcommands:
+#   kiosk page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
+#   kiosk url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
+#   kiosk show  URL  [opts]   Show any http(s) URL, fullscreen.
+#   kiosk list                List library pages + URL favorites.
+#   kiosk snap  [--open]      Grab the current frame → ./kiosk-<UTC>.png.
+#   kiosk home                Snap back to the household HA dashboard.
+#   kiosk stop                Stop the web server and snap back home.
+#   kiosk state               Print kiosk + web-server state.
+#   kiosk help                This message.
+#
+# Options: --open (xdg-open the snapshot), --no-snap, --settle SECS, --port N
+#
+# Requires SSH to pve2 via the pve jump host, plus kiosk-show + snapshot-server
+# + xdotool/scrot on pve2 (deployed there by the homeassistant-config gitops
+# loop). This tool is the workstation half only.
+set -euo pipefail
+
+readonly REMOTE="root@pve2"
+readonly JUMP="root@pve.local"
+SSH=(ssh -J "$JUMP" -o ConnectTimeout=4 -o BatchMode=yes "$REMOTE")
+
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"
+REPO_DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
+readonly SELF REPO_DIR
+readonly PAGES_DIR="${REPO_DIR}/pages"
+readonly LIBRARY="${PAGES_DIR}/library.json"
+readonly URLS="${REPO_DIR}/urls.json"
+
+readonly CONTENT_DIR="/opt/claude-kiosk"
+readonly WWW_UNIT="claude-kiosk-www"
+readonly SNAP_UNIT="snapshot-server.service"
+readonly SNAP_PORT=9999
+
+PORT=8088
+SETTLE=7
+DO_SNAP=1
+DO_OPEN=0
+URL=""   # set before point_kiosk()
+
+die() { echo "kiosk: $*" >&2; exit 1; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
+
+# ---- manifest resolution ----------------------------------------------------
+resolve_page() {  # name|alias → filename, or die
+  [[ -f "$LIBRARY" ]] || die "page manifest not found: $LIBRARY"
+  local file
+  if ! file=$(python3 - "$LIBRARY" "$1" <<'PY'
+import json, sys
+lib = json.load(open(sys.argv[1])); name = sys.argv[2]
+if name in lib:
+    print(lib[name]["file"]); sys.exit(0)
+for v in lib.values():
+    if name in v.get("aliases", []):
+        print(v["file"]); sys.exit(0)
+sys.exit(1)
+PY
+  ); then
+    die "unknown page '$1' — try: kiosk list"
+  fi
+  [[ -f "${PAGES_DIR}/${file}" ]] || die "manifest points at a missing file: ${file}"
+  printf '%s' "$file"
+}
+
+resolve_url() {  # name|alias → url, or die
+  [[ -f "$URLS" ]] || die "url manifest not found: $URLS"
+  local url
+  if ! url=$(python3 - "$URLS" "$1" <<'PY'
+import json, sys
+lib = json.load(open(sys.argv[1])); name = sys.argv[2]
+if name in lib:
+    print(lib[name]["url"]); sys.exit(0)
+for v in lib.values():
+    if name in v.get("aliases", []):
+        print(v["url"]); sys.exit(0)
+sys.exit(1)
+PY
+  ); then
+    die "unknown url '$1' — try: kiosk list"
+  fi
+  printf '%s' "$url"
+}
+
+list_all() {
+  if [[ -f "$LIBRARY" ]]; then
+    echo "Pages  (kiosk page NAME):"
+    python3 - "$LIBRARY" <<'PY'
+import json, sys
+lib = json.load(open(sys.argv[1])); w = max((len(k) for k in lib), default=0)
+for k, v in lib.items():
+    al = v.get("aliases", []); tail = f"   aliases: {', '.join(al)}" if al else ""
+    print(f"  {k.ljust(w)}  {v['title']}{tail}")
+PY
+  fi
+  if [[ -f "$URLS" ]]; then
+    echo
+    echo "URLs   (kiosk url NAME):"
+    python3 - "$URLS" <<'PY'
+import json, sys
+lib = json.load(open(sys.argv[1])); w = max((len(k) for k in lib), default=0)
+for k, v in lib.items():
+    print(f"  {k.ljust(w)}  {v['title']}  —  {v['url']}")
+PY
+  fi
+}
+
+# ---- remote helpers ---------------------------------------------------------
+push_dir() {  # $1 = local dir → /opt/claude-kiosk
+  tar -C "$1" -czf - . | "${SSH[@]}" \
+    "rm -rf ${CONTENT_DIR}; mkdir -p ${CONTENT_DIR}; tar -C ${CONTENT_DIR} -xzf -"
+}
+start_www() {
+  "${SSH[@]}" "
+    systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null || true
+    systemctl stop ${WWW_UNIT}.service 2>/dev/null || true
+    systemd-run --unit=${WWW_UNIT} --collect \
+      /usr/bin/python3 -m http.server ${PORT} --bind 0.0.0.0 --directory ${CONTENT_DIR} >/dev/null
+    echo 'kiosk: serving ${CONTENT_DIR} on :${PORT}'
+  "
+}
+point_kiosk() {  # uses global $URL
+  local current
+  current=$("${SSH[@]}" "kiosk-show --show 2>/dev/null | sed -n 's/^KIOSK_URL=//p'" || true)
+  if [[ "$current" == "$URL" ]]; then
+    echo "kiosk: already on ${URL} — refreshing (F5)"
+    "${SSH[@]}" "DISPLAY=:0 XAUTHORITY=/root/.Xauthority xdotool key F5" || true
+  else
+    "${SSH[@]}" "kiosk-show --kiosk '${URL}'"
+  fi
+}
+snapshot() {
+  # Fetched THROUGH the ssh jump (curl on pve2 → stdout), independent of
+  # workstation→pve2 routing. Re-ensure the snapshot server is up first.
+  local out; out="kiosk-$(date -u +%Y%m%dT%H%M%SZ).png"
+  "${SSH[@]}" "systemctl is-active --quiet ${SNAP_UNIT} || systemctl start ${SNAP_UNIT}" 2>/dev/null || true
+  if "${SSH[@]}" "curl -fsS http://localhost:${SNAP_PORT}/" > "$out" 2>/dev/null && [[ -s "$out" ]]; then
+    echo "kiosk: snapshot → ${out} ($(stat -c%s "$out") bytes)"
+    [[ "$DO_OPEN" == 1 ]] && command -v xdg-open >/dev/null && xdg-open "$out" >/dev/null 2>&1 || true
+  else
+    rm -f "$out"
+    echo "kiosk: snapshot failed (is snapshot-server healthy on pve2?)" >&2
+  fi
+}
+
+serve_page() {  # $1 = name|alias
+  local file; file=$(resolve_page "$1")
+  echo "kiosk: page '$1' → ${file}"
+  push_dir "$PAGES_DIR"
+  start_www
+  URL="http://localhost:${PORT}/${file}"
+  point_kiosk
+  [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
+}
+show_url() {  # $1 = url
+  [[ "$1" =~ ^https?:// ]] || die "URL must start with http(s)://: $1"
+  "${SSH[@]}" "kiosk-show --kiosk '$1'"
+  echo "kiosk: showing $1"
+  [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
+}
+
+# ---- dispatch ---------------------------------------------------------------
+cmd="${1:-help}"; shift || true
+POS=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --open)               DO_OPEN=1 ;;
+    --no-snap|--no-snapshot) DO_SNAP=0 ;;
+    --settle)             SETTLE="${2:?--settle needs a value}"; shift ;;
+    --port)               PORT="${2:?--port needs a value}"; shift ;;
+    -h|--help)            usage; exit 0 ;;
+    -*)                   die "unknown option: $1" ;;
+    *)                    POS="$1" ;;
+  esac
+  shift
+done
+
+case "$cmd" in
+  page)  [[ -n "$POS" ]] || die "usage: kiosk page NAME"; serve_page "$POS" ;;
+  url)   [[ -n "$POS" ]] || die "usage: kiosk url NAME";  show_url "$(resolve_url "$POS")" ;;
+  show)  [[ -n "$POS" ]] || die "usage: kiosk show URL";  show_url "$POS" ;;
+  list)  list_all ;;
+  snap)  snapshot ;;
+  home)  "${SSH[@]}" "kiosk-show --dashboard" ;;
+  stop)  "${SSH[@]}" "kiosk-show --dashboard; systemctl stop ${WWW_UNIT}.service 2>/dev/null; systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null; rm -rf ${CONTENT_DIR}; echo 'kiosk: stopped web server, snapped back to dashboard'" ;;
+  state) "${SSH[@]}" "kiosk-show --show; echo '--- web server ---'; systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;
+  help|-h|--help) usage ;;
+  *)     die "unknown command '$cmd' — try: kiosk help" ;;
+esac

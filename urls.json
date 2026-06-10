@@ -1,0 +1,6 @@
+{
+  "nullschool":  { "url": "https://earth.nullschool.net",                  "title": "Earth — live wind & weather globe", "aliases": ["earth", "wind"] },
+  "stars":       { "url": "https://stars.chromeexperiments.com",           "title": "100,000 Stars (navigable galaxy)",   "aliases": ["galaxy"] },
+  "windy":       { "url": "https://www.windy.com",                         "title": "Windy — interactive weather map",    "aliases": ["weather"] },
+  "random-wiki": { "url": "https://en.wikipedia.org/wiki/Special:Random",  "title": "Random Wikipedia article",           "aliases": ["wiki", "random"] }
+}

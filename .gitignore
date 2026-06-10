@@ -1,0 +1,7 @@
+# Kiosk frame grabs — throwaway snapshots from pve2's display
+/kiosk-*.png
+
+# Editor / OS cruft
+*.swp
+.DS_Store
+__pycache__/
