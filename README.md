@@ -17,16 +17,18 @@ by name, every session.
 | Half | Where | What |
 |---|---|---|
 | **Control surface** (this repo) | workstation, on `PATH` | the `surface` CLI + the page library (`pages/`) + the URL library (`urls.json`) |
-| **Display host plumbing** | pve2, deployed by [`homeassistant-config`](https://github.com/PitziLabs/homeassistant-config) gitops | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the household-dashboard runner) |
+| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner); bootstrap in [`host/README.md`](host/README.md) |
 
-`surface` is the workstation half only — it drives the pve2-resident `kiosk-show`
+`surface` is the workstation half — it drives the pve2-resident `kiosk-show`
 over SSH, **directly** to `pve2` (it's on the LAN and keyed for this
 workstation; see the `Host pve2` stanza in `~/.ssh/config`), with connection
 multiplexing so the ~6 calls per command share one connection. Set
 `SURFACE_SSH_HOST` to override the target from a box that needs the cluster jump
-host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing stays in
-`homeassistant-config` because it also renders the household dashboard and is
-gitops-deployed there; this repo depends on it being present.
+host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing lives in
+[`host/`](host/) and is gitops-deployed to pve2 from this repo (private repo →
+pve2 uses a read-only deploy key; bootstrap/cutover in `host/README.md`). The
+display's default URL is still the household HA dashboard — a configured
+default, not a coupling.
 
 ## Install
 
