@@ -15,14 +15,28 @@ CLI in this repo's `bin/` — drives `kiosk-show` here over SSH.)
 | `kiosk-show` | `/usr/local/bin/kiosk-show` | gitops loop |
 | `snapshot-server` | `/usr/local/bin/snapshot-server` | gitops loop |
 | `snapshot-server.service` | `/etc/systemd/system/snapshot-server.service` | gitops loop |
+| `wiki-site.service` | `/etc/systemd/system/wiki-site.service` | gitops loop |
 | `gitops-pull.sh` | run in place from `/opt/office-presence/host/` | bootstrap only |
 | `gitops-pull.service` | `/etc/systemd/system/dashboard-kiosk-gitops.service` | bootstrap only |
 | `gitops-pull.timer` | `/etc/systemd/system/dashboard-kiosk-gitops.timer` | bootstrap only |
 
-Runtime state (`/etc/default/dashboard-kiosk`, written by `kiosk-show`) and the
-served page dir (`/opt/claude-kiosk`, pushed by `surface page`) are NOT gitops
--managed. The unit/state-file names keep the `dashboard-kiosk`/`kiosk-show`
-prefix for continuity; only the *source* moved repos.
+Runtime state (`/etc/default/dashboard-kiosk`, written by `kiosk-show`), the
+ephemeral served page dir (`/opt/claude-kiosk`, pushed by `surface page`), and
+the durable published-site dir (`/opt/claude-kiosk-wiki`, pushed by `surface
+push-site`) are NOT gitops-managed — only the unit that serves the latter is.
+The unit/state-file names keep the `dashboard-kiosk`/`kiosk-show` prefix for
+continuity; only the *source* moved repos.
+
+**`wiki-site.service` vs. the ephemeral page server.** `surface page` runs a
+*transient* `claude-kiosk-www` (`systemd-run`, :8088) over `/opt/claude-kiosk`,
+wiped by `surface stop` and gone on reboot — right for one-off pages.
+`wiki-site.service` is its durable sibling: a persistent, enabled unit
+(`Restart=always`, `:8765`, bound to **127.0.0.1**) over
+`/opt/claude-kiosk-wiki`, so a *published* site survives reboots and `surface
+stop`. It's a publish target (the professional-endeavors wiki's path #2), pushed
+by `surface push-site`; the content dir persists on disk, so the unit just keeps
+an `http.server` pointed at it. Localhost-only because Chromium loads it from
+this host and the wiki is private (the push itself goes over SSH, not the port).
 
 ## Gitops model
 

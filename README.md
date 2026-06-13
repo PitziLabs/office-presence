@@ -17,7 +17,7 @@ by name, every session.
 | Half | Where | What |
 |---|---|---|
 | **Control surface** (this repo) | workstation, on `PATH` | the `surface` CLI + the page library (`pages/`) + the URL library (`urls.json`) |
-| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner); bootstrap in [`host/README.md`](host/README.md) |
+| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
 
 `surface` is the workstation half — it drives the pve2-resident `kiosk-show`
 over SSH, **directly** to `pve2` (it's on the LAN and keyed for this
@@ -47,6 +47,7 @@ surface page arch            # serve a library page — offline Mermaid, snapsho
 surface page network --open  # ...and open the captured frame locally
 surface url nullschool       # show a saved favorite URL, fullscreen
 surface show https://…       # show any http(s) URL, fullscreen
+surface push-site ./site     # publish a built static site to pve2 (durable, :8765)
 surface save-url up https://grafana/d/…  "Uplink 12h"   # file for fast recall
 
 surface snap --open          # grab the current frame → ./surface-<UTC>.png
@@ -94,6 +95,23 @@ Named external favorites for `surface url <name>` — `surface save-url NAME URL
 [TITLE]` adds/updates an entry (preserving any `aliases`); commit to keep it.
 This is the "file it for fast recall" step: a Grafana deeplink, a Firewalla
 view, anything Claude showed once becomes one word next time.
+
+## Published sites (`surface push-site`)
+
+For content too big or too live to be a single library page — a whole built
+static site — `surface push-site DIR` publishes a local build to pve2, where
+the gitops-deployed **`wiki-site.service`** serves it durably on `:8765`
+(persistent + enabled, so it survives reboots and `surface stop`, unlike the
+ephemeral `surface page` server). The push is a near-atomic swap into
+`/opt/claude-kiosk-wiki` over SSH; the server binds **127.0.0.1** (Chromium
+loads it from pve2 itself, and the content stays off the LAN). Recall it like
+any favorite — `surface url wiki`.
+
+The first consumer is the **professional-endeavors** job-search wiki: its
+`tools/wiki-site/` builds a Material-themed site from `wiki/**/*.md` and calls
+`surface push-site site` as publish path #2 (the parallel to its family Google
+Doc). `push-site` is content-agnostic, though — any `DIR` with an `index.html`
+works.
 
 ## Roadmap
 

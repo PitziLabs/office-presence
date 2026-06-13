@@ -36,5 +36,9 @@
       "neptune-live",
       "nas-live"
     ]
+  },
+  "wiki": {
+    "url": "http://localhost:8765/",
+    "title": "Professional Endeavors \u2014 job-search wiki (pve2, durable)"
   }
 }

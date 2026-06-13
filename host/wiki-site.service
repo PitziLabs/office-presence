@@ -1,0 +1,23 @@
+[Unit]
+Description=Wiki Site Server (static job-search wiki for the office display, :8765)
+After=network-online.target
+Wants=network-online.target
+# Durable counterpart to the ephemeral claude-kiosk-www (surface page, :8088):
+# this serves a *published* site that must survive reboots and `surface stop`,
+# so it's a persistent enabled unit, not a transient systemd-run. Content is
+# pushed out-of-band by `surface push-site` into /opt/claude-kiosk-wiki; this
+# unit just keeps an http.server pointed at whatever's there.
+
+[Service]
+Type=simple
+# Bind localhost only: Chromium runs on this host and loads via localhost, so
+# nothing off-box needs HTTP access. The wiki is private (comp, the values
+# screen, candid per-target notes) — keeping it off the LAN is the same privacy
+# gate that bars it from GitHub Pages. The content push uses SSH, not this port.
+ExecStartPre=-/bin/mkdir -p /opt/claude-kiosk-wiki
+ExecStart=/usr/bin/python3 -m http.server 8765 --bind 127.0.0.1 --directory /opt/claude-kiosk-wiki
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
