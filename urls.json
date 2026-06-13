@@ -40,5 +40,13 @@
   "wiki": {
     "url": "http://localhost:8765/",
     "title": "Professional Endeavors \u2014 job-search wiki (pve2, durable)"
+  },
+  "pitzilabs-repos": {
+    "url": "https://github.com/orgs/PitziLabs/repositories",
+    "title": "PitziLabs \u2014 org repositories",
+    "aliases": [
+      "repos",
+      "pitzilabs"
+    ]
   }
 }
