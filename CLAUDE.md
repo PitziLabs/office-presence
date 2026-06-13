@@ -35,6 +35,12 @@ The **workstation control surface** for Claude's office presence — installed o
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
   `dashboard-kiosk.service` (it was `PartOf` it, which killed it on every URL
   change). Don't reintroduce the coupling.
+- **Durable site server** on pve2: `wiki-site.service` (`:8765`, bound
+  `127.0.0.1`, gitops-managed) serves `/opt/claude-kiosk-wiki`, pushed by
+  `surface push-site DIR`. It's the *persistent* sibling of the ephemeral
+  `surface page` server (`claude-kiosk-www`, :8088) — don't conflate them, and
+  don't make it `0.0.0.0` (the served wiki is private). Content dir is not
+  gitops-managed; only the unit is.
 - **Offline render:** library pages vendor `pages/assets/mermaid.min.js`
   (pinned). Don't switch them back to a CDN import.
 - **Privacy:** pages embed internal IPs — this repo stays **private**.

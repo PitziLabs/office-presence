@@ -28,8 +28,11 @@ readonly SNAP_SRC="${REPO_DIR}/${REPO_SUBDIR}/snapshot-server"
 readonly SNAP_DST="/usr/local/bin/snapshot-server"
 readonly SNAP_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/snapshot-server.service"
 readonly SNAP_UNIT_DST="/etc/systemd/system/snapshot-server.service"
+readonly WIKI_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/wiki-site.service"
+readonly WIKI_UNIT_DST="/etc/systemd/system/wiki-site.service"
 readonly KIOSK_UNIT="dashboard-kiosk.service"
 readonly SNAP_UNIT="snapshot-server.service"
+readonly WIKI_UNIT="wiki-site.service"
 
 log() {
   local level="$1"
@@ -122,9 +125,14 @@ main() {
   if ! verify_unit "$SNAP_UNIT_SRC" "snapshot-server.service"; then
     exit 1
   fi
+  # wiki-site.service's ExecStart is /usr/bin/python3 (always present), so no
+  # chicken-and-egg with an installed script — verify is a clean check here.
+  if ! verify_unit "$WIKI_UNIT_SRC" "wiki-site.service"; then
+    exit 1
+  fi
 
   local script_changed=false unit_changed=false helper_changed=false
-  local snap_changed=false snap_unit_changed=false
+  local snap_changed=false snap_unit_changed=false wiki_unit_changed=false
   if ! cmp -s "$SCRIPT_SRC" "$SCRIPT_DST"; then
     script_changed=true
   fi
@@ -140,10 +148,13 @@ main() {
   if ! cmp -s "$SNAP_UNIT_SRC" "$SNAP_UNIT_DST"; then
     snap_unit_changed=true
   fi
+  if ! cmp -s "$WIKI_UNIT_SRC" "$WIKI_UNIT_DST"; then
+    wiki_unit_changed=true
+  fi
 
   if [[ "$script_changed" == false && "$unit_changed" == false \
         && "$helper_changed" == false && "$snap_changed" == false \
-        && "$snap_unit_changed" == false ]]; then
+        && "$snap_unit_changed" == false && "$wiki_unit_changed" == false ]]; then
     log INFO "no-op, deployed copy matches ${remote_sha:0:7}"
     exit 0
   fi
@@ -168,9 +179,14 @@ main() {
     log INFO "Installing snapshot-server.service → ${SNAP_UNIT_DST}"
     install -m 0644 -o root -g root "$SNAP_UNIT_SRC" "$SNAP_UNIT_DST"
   fi
+  if [[ "$wiki_unit_changed" == true ]]; then
+    log INFO "Installing wiki-site.service → ${WIKI_UNIT_DST}"
+    install -m 0644 -o root -g root "$WIKI_UNIT_SRC" "$WIKI_UNIT_DST"
+  fi
 
   # Daemon-reload once if any unit drifted.
-  if [[ "$unit_changed" == true || "$snap_unit_changed" == true ]]; then
+  if [[ "$unit_changed" == true || "$snap_unit_changed" == true \
+        || "$wiki_unit_changed" == true ]]; then
     systemctl daemon-reload
   fi
 
@@ -189,6 +205,16 @@ main() {
     systemctl enable --now "$SNAP_UNIT" >/dev/null 2>&1 || true
     log INFO "Restarting ${SNAP_UNIT}"
     systemctl restart "$SNAP_UNIT"
+  fi
+
+  # wiki-site serves published content pushed out-of-band by `surface push-site`
+  # (not gitops-managed), so it only needs a restart when its own unit drifted.
+  # enable --now is idempotent and heals a host where it was left stopped; the
+  # content survives the restart on disk.
+  if [[ "$wiki_unit_changed" == true ]]; then
+    systemctl enable --now "$WIKI_UNIT" >/dev/null 2>&1 || true
+    log INFO "Restarting ${WIKI_UNIT}"
+    systemctl restart "$WIKI_UNIT"
   fi
 
   log INFO "Deployed ${remote_sha:0:7}"

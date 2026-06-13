@@ -6,6 +6,7 @@
 #   surface page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
 #   surface url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
 #   surface show  URL  [opts]   Show any http(s) URL, fullscreen.
+#   surface push-site DIR       Publish a static site dir to pve2 (durable, :8765).
 #   surface save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
 #   surface list                List library pages + URL favorites.
 #   surface snap  [--open]      Grab the current frame → ./surface-<UTC>.png.
@@ -44,6 +45,13 @@ readonly CONTENT_DIR="/opt/claude-kiosk"
 readonly WWW_UNIT="claude-kiosk-www"
 readonly SNAP_UNIT="snapshot-server.service"
 readonly SNAP_PORT=9999
+
+# Durable published-site server (wiki-site.service, gitops-managed on pve2).
+# Distinct from the ephemeral page server above: its content dir is NOT wiped
+# by `surface stop`, and it survives reboots. `surface push-site` syncs into it.
+readonly SITE_CONTENT_DIR="/opt/claude-kiosk-wiki"
+readonly SITE_UNIT="wiki-site.service"
+readonly SITE_PORT=8765
 
 PORT=8088
 SETTLE=7
@@ -204,6 +212,26 @@ show_url() {  # $1 = url
   echo "surface: showing $1"
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
+push_site() {  # $1 = local built site dir → durable pve2 server (does NOT touch the display)
+  local dir="${1:-}"
+  [[ -n "$dir" ]] || die "usage: surface push-site DIR"
+  [[ -d "$dir" ]] || die "not a directory: $dir"
+  [[ -f "$dir/index.html" ]] || die "no index.html in '$dir' — build the site first"
+  echo "surface: publishing $(cd "$dir" && pwd)/ → pve2:${SITE_CONTENT_DIR}"
+  # Near-atomic swap: extract to a sibling, then rename into place so the server
+  # never serves a half-written tree. The content dir persists on pve2's disk.
+  tar -C "$dir" -czf - . | "${SSH[@]}" "
+    set -e
+    rm -rf ${SITE_CONTENT_DIR}.new ${SITE_CONTENT_DIR}.old
+    mkdir -p ${SITE_CONTENT_DIR}.new
+    tar -C ${SITE_CONTENT_DIR}.new -xzf -
+    if [ -d ${SITE_CONTENT_DIR} ]; then mv ${SITE_CONTENT_DIR} ${SITE_CONTENT_DIR}.old; fi
+    mv ${SITE_CONTENT_DIR}.new ${SITE_CONTENT_DIR}
+    rm -rf ${SITE_CONTENT_DIR}.old
+    systemctl is-active --quiet ${SITE_UNIT} || systemctl start ${SITE_UNIT}
+  "
+  echo "surface: published — ${SITE_UNIT} serving :${SITE_PORT} (show it: surface url wiki)"
+}
 save_url() {  # NAME URL [TITLE...] → add/update a urls.json favorite
   local name="${1:-}" url="${2:-}" title=""
   [[ $# -ge 2 ]] && { shift 2; title="$*"; }
@@ -244,6 +272,7 @@ case "$cmd" in
   page)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface page NAME"; serve_page "${POSARGS[0]}" ;;
   url)   [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface url NAME";  show_url "$(resolve_url "${POSARGS[0]}")" ;;
   show)  [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface show URL";  show_url "${POSARGS[0]}" ;;
+  push-site) [[ ${#POSARGS[@]} -ge 1 ]] || die "usage: surface push-site DIR"; push_site "${POSARGS[0]}" ;;
   save-url) save_url "${POSARGS[@]:-}" ;;
   list)  list_all ;;
   snap)  snapshot ;;
