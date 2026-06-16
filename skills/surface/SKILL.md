@@ -14,6 +14,14 @@ still answer in chat / trigger other skills.
 Plain text/code ("surface foo.py") stays in chat unless the user says "on the
 display".
 
+The display is a **persistent, full browser** (tabs + address bar), not a locked
+kiosk. `surface page/url/show` each open a **new focused tab** — they never
+replace what's up or restart the browser, so Chris's own tabs and earlier
+surfaced views stay open and he can flip between them. `surface home` refocuses
+the household dashboard tab; `surface stop` closes just the tabs `surface page`
+opened. Tabs accumulate over a session — that's expected; close them from the
+browser UI or leave them.
+
 ## Preconditions
 
 - **LAN-only.** `surface` SSHes directly to pve2. A network-isolated cloud/cowork
@@ -43,11 +51,11 @@ link** over a constructed static page; build a page only for something with no U
 ### 2. Show it
 
 ```bash
-surface url   NAME          # a saved favorite (fastest — check `surface list` first)
-surface show  URL [opts]    # any http(s) URL, fullscreen
-surface page  NAME          # a built library page (offline Mermaid)
+surface url   NAME          # a saved favorite (fastest — check `surface list` first) → new tab
+surface show  URL [opts]    # any http(s) URL → new focused tab
+surface page  NAME          # a built library page (offline Mermaid) → new tab
 surface push-site DIR       # publish a static site dir to pve2 (durable, :8765)
-surface home                # snap back to the household HA dashboard
+surface home                # focus the household dashboard (home) tab
 ```
 Options: `--open` (xdg-open the snapshot), `--no-snap`, `--settle SECS`, `--port N`.
 For anchor deep-links into a long page, add `--settle 4` so the scroll lands before
@@ -56,11 +64,12 @@ the snapshot.
 ### 3. Verify (always) — vision check
 
 ```bash
-surface verify        # prints expected-vs-loaded URL + grabs a frame
+surface verify        # lists the open tabs + grabs a frame of the frontmost
 ```
-Then **Read the PNG** it wrote (`./surface-<UTC>.png`) and confirm it shows the
-expected content — **not** a login wall, blank, or error. `url check: MATCH` alone
-is not proof it rendered. Use `surface snap` for an extra frame.
+Then **Read the PNG** it wrote (`./surface-<UTC>.png`) and confirm the frontmost
+tab shows the expected content — **not** a login wall, blank, or error. The tab
+landing frontmost is the one `surface` just opened, so the frame is your check
+that it rendered. Use `surface snap` for an extra frame.
 
 ### 4. File it for fast recall
 
@@ -80,14 +89,18 @@ instead. End commit messages with the `Co-Authored-By` trailer.
 ## State & recovery
 
 ```bash
-surface state    # surface + web-server state (and a reachability check)
+surface state    # open tabs + page-server state (and a reachability check)
 surface list     # library pages + URL favorites
-surface stop     # stop the web server and snap back home
+surface stop     # stop the page server, close its tabs, focus home
 ```
-The URL persists on disk across pve2 reboots; systemd `Restart=always` recovers
-crashes. The pve2 plumbing (`kiosk-show`, `snapshot-server` on :9999,
-`dashboard-kiosk.service`) is deployed from `homeassistant-config` by the kiosk
-gitops loop — if `surface` fails on the SSH/`kiosk-show` step, check that plumbing.
+The persistent browser launches on the household dashboard across pve2 reboots;
+systemd `Restart=always` recovers crashes, and `dashboard-refresh.timer` reloads
+just the dashboard tab every 6h to clear its heap leak. The pve2 plumbing
+(`kiosk-tab` for tab control, `kiosk-show` to (re)launch, `snapshot-server` on
+:9999, `dashboard-kiosk.service`) is deployed from **this repo's `host/`** by the
+gitops loop — if `surface` fails on the SSH/`kiosk-tab` step, check that plumbing.
+If `kiosk-tab` reports "no DevTools endpoint", the screen is in fullscreen kiosk
+mode (no debug port) — `surface home` relaunches the interactive browser.
 
 ## Example
 

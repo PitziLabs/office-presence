@@ -17,18 +17,24 @@ by name, every session.
 | Half | Where | What |
 |---|---|---|
 | **Control surface** (this repo) | workstation, on `PATH` | the `surface` CLI + the page library (`pages/`) + the URL library (`urls.json`) |
-| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-show` (point the HDMI at a URL), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
+| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-tab` (open/focus tabs over CDP), `kiosk-show` ((re)launch the browser), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner), `dashboard-refresh.timer` (6h dashboard-tab reload), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
 
-`surface` is the workstation half — it drives the pve2-resident `kiosk-show`
-over SSH, **directly** to `pve2` (it's on the LAN and keyed for this
-workstation; see the `Host pve2` stanza in `~/.ssh/config`), with connection
+The display runs **one persistent, full-UI Chromium** (tabs + address bar), not a
+locked kiosk — so the screen can be driven by hand. `surface page/url/show` each
+open a **new focused tab** over the Chrome DevTools Protocol without restarting
+the browser, so tabs you open by hand survive and you can flip between them; the
+household dashboard is just the first ("home") tab.
+
+`surface` is the workstation half — it drives the pve2-resident `kiosk-tab`
+(and `kiosk-show`) over SSH, **directly** to `pve2` (it's on the LAN and keyed for
+this workstation; see the `Host pve2` stanza in `~/.ssh/config`), with connection
 multiplexing so the ~6 calls per command share one connection. Set
 `SURFACE_SSH_HOST` to override the target from a box that needs the cluster jump
 host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing lives in
 [`host/`](host/) and is gitops-deployed to pve2 from this repo (private repo →
 pve2 uses a read-only deploy key; bootstrap/cutover in `host/README.md`). The
-display's default URL is still the household HA dashboard — a configured
-default, not a coupling.
+display's home tab is still the household HA dashboard — a configured default,
+not a coupling.
 
 ## Install
 
@@ -43,32 +49,33 @@ Symlinks, so `git pull` updates the installed tools (and skills) in place.
 ```bash
 surface list                 # everything available (pages + URL favorites)
 
-surface page arch            # serve a library page — offline Mermaid, snapshot back
+surface page arch            # serve a library page in a new tab — offline Mermaid, snapshot back
 surface page network --open  # ...and open the captured frame locally
-surface url nullschool       # show a saved favorite URL, fullscreen
-surface show https://…       # show any http(s) URL, fullscreen
+surface url nullschool       # open a saved favorite URL in a new tab
+surface show https://…       # open any http(s) URL in a new tab
 surface push-site ./site     # publish a built static site to pve2 (durable, :8765)
 surface save-url up https://grafana/d/…  "Uplink 12h"   # file for fast recall
 
 surface snap --open          # grab the current frame → ./surface-<UTC>.png
-surface verify --open        # frame + intended-vs-loaded URL — Read the PNG to confirm it's right
-surface state                # what's on screen + web-server status
-surface home                 # snap back to the household HA dashboard
-surface stop                 # ...and stop the page web server
+surface verify --open        # open-tab list + a frame — Read the PNG to confirm it's right
+surface state                # open tabs + page-server status
+surface home                 # focus the household HA dashboard (home) tab
+surface stop                 # stop the page server + close its tabs
 ```
 
-`surface verify` is the **on-demand vision check**: it prints what the display
-*should* show (the intended URL, resolved to a library/favorite name) vs what
-Chromium actually loaded, and captures a frame. A Claude session then Reads the
-PNG and confirms it's roughly right — catching a stale Grafana login, a blank
-or error page, or a wrong URL that systemd's `Restart=always` can't see (it
-only knows the process is alive, not what's on screen).
+`surface verify` is the **on-demand vision check**: it lists the open tabs
+(resolved to library/favorite names where it can) and captures a frame of the
+frontmost one. A Claude session then Reads the PNG and confirms it's roughly
+right — catching a stale Grafana login, a blank or error page, or a wrong URL
+that systemd's `Restart=always` can't see (it only knows the process is alive,
+not what's on screen).
 
 Options on `page`/`url`/`show`: `--open`, `--no-snap`, `--settle SECS` (bump for
 heavy WebGL), `--port N`.
 
-If the surface is already on the target URL, re-serving a page refreshes with
-`F5` (no Chromium relaunch / flicker) instead of a full restart.
+Each `page`/`url`/`show` opens a **new** tab (and focuses it) — re-running a
+command doesn't replace the last view, it stacks another tab. Close stale tabs
+from the browser UI, or `surface stop` to clear the ones `surface page` opened.
 
 ## Claude skill (`skills/surface/`)
 

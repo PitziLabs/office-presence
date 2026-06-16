@@ -1,0 +1,16 @@
+[Unit]
+Description=Periodic dashboard-tab reload for the office display
+Documentation=https://github.com/PitziLabs/office-presence/blob/main/host/README.md
+
+[Timer]
+# Every 6h, matching the old RuntimeMaxSec cadence — stays under the ~7h point
+# where the dashboard tab's heap OOMs. The reload is invisible (ws Page.reload),
+# so cadence carries no flicker cost. First run 6h after boot.
+OnBootSec=6h
+OnUnitActiveSec=6h
+AccuracySec=2min
+Persistent=true
+Unit=dashboard-refresh.service
+
+[Install]
+WantedBy=timers.target

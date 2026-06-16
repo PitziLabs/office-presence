@@ -16,22 +16,37 @@ the pve2-side `kiosk-show`/`snapshot-server` plumbing is sourced from
 
 The **workstation control surface** for Claude's office presence — installed on
 `PATH` so any local session can drive the office display by name. It is
-*not* the display host; the pve2 plumbing (`kiosk-show`, `snapshot-server`,
-`dashboard-kiosk.service`) lives in and deploys from `homeassistant-config`.
+*not* the display host; the pve2 plumbing (`kiosk-tab`, `kiosk-show`,
+`snapshot-server`, `dashboard-kiosk.service`) lives in this repo's `host/` and
+deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
 
 ## Key facts
 
+- **Persistent browser, not a kiosk:** the display runs ONE long-lived full-UI
+  Chromium (tabs + address bar) under openbox, with a DevTools port on
+  `127.0.0.1:9222`. `surface page/url/show` open a **new focused tab** via
+  `kiosk-tab` (CDP) — they never restart the browser, so hand-opened tabs
+  survive. Don't reintroduce `--kiosk` as the default or drop the `:9222`
+  debug port — both are load-bearing. `--kiosk` remains an explicit fullscreen
+  escape hatch only.
 - **Drive the screen:** `surface page <name>` / `surface url <name>` /
-  `surface show <url>`; `surface list` to discover; `surface home` to restore the
-  household dashboard; `surface snap --open` to see the current frame.
+  `surface show <url>` (each → a new tab); `surface list` to discover;
+  `surface home` to focus the household dashboard tab; `surface snap --open` to
+  see the current frame.
+- **Dashboard-tab refresh:** `dashboard-refresh.timer` reloads *only* the
+  dashboard tab every 6h (ws `Page.reload`) to clear its V8 heap leak (#308).
+  It replaced the old whole-process `RuntimeMaxSec` recycle, which would wipe
+  the user's tabs — don't bring that recycle back.
 - **Path to pve2:** `surface` connects **directly** to `pve2` (LAN + keyed for
   this workstation; `Host pve2` in `~/.ssh/config`), multiplexed. Not the
   cluster jump host — that's pure latency here; override with `SURFACE_SSH_HOST`
   if a box ever needs the hop. From a network-isolated cloud session you cannot
   reach pve2 at all — that requires a LAN-connected (local) session.
-- **Dependency:** `surface` needs `kiosk-show` + `snapshot-server` installed on
-  pve2 (by the `homeassistant-config` gitops loop) and `xdotool`/`scrot` there.
-  If `surface` errors on the SSH step, check that plumbing first.
+- **Dependency:** `surface` needs `kiosk-tab` + `kiosk-show` + `snapshot-server`
+  installed on pve2 (by this repo's `host/` gitops loop) and `xdotool`/`scrot` +
+  `openbox` there. If `surface` errors on the SSH step, check that plumbing
+  first; if `kiosk-tab` says "no DevTools endpoint", the screen is in fullscreen
+  kiosk mode — `surface home` relaunches the interactive browser.
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
   `dashboard-kiosk.service` (it was `PartOf` it, which killed it on every URL
   change). Don't reintroduce the coupling.

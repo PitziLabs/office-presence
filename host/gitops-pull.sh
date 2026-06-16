@@ -30,9 +30,16 @@ readonly SNAP_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/snapshot-server.service"
 readonly SNAP_UNIT_DST="/etc/systemd/system/snapshot-server.service"
 readonly WIKI_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/wiki-site.service"
 readonly WIKI_UNIT_DST="/etc/systemd/system/wiki-site.service"
+readonly TAB_SRC="${REPO_DIR}/${REPO_SUBDIR}/kiosk-tab"
+readonly TAB_DST="/usr/local/bin/kiosk-tab"
+readonly REFRESH_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-refresh.service"
+readonly REFRESH_UNIT_DST="/etc/systemd/system/dashboard-refresh.service"
+readonly REFRESH_TIMER_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-refresh.timer"
+readonly REFRESH_TIMER_DST="/etc/systemd/system/dashboard-refresh.timer"
 readonly KIOSK_UNIT="dashboard-kiosk.service"
 readonly SNAP_UNIT="snapshot-server.service"
 readonly WIKI_UNIT="wiki-site.service"
+readonly REFRESH_TIMER="dashboard-refresh.timer"
 
 log() {
   local level="$1"
@@ -99,6 +106,10 @@ main() {
     log ERROR "snapshot-server failed python syntax check; refusing to install"
     exit 1
   fi
+  if ! python3 -m py_compile "$TAB_SRC" 2>/dev/null; then
+    log ERROR "kiosk-tab failed python syntax check; refusing to install"
+    exit 1
+  fi
   # systemd-analyze verify checks ExecStart's first word exists on disk.
   # When we're first-deploying a new unit+script pair, the script isn't
   # installed yet — verify will warn "Command X is not executable: No such
@@ -130,9 +141,18 @@ main() {
   if ! verify_unit "$WIKI_UNIT_SRC" "wiki-site.service"; then
     exit 1
   fi
+  # dashboard-refresh.service ExecStart is /usr/local/bin/kiosk-tab, which may
+  # not be installed yet on first deploy — verify_unit tolerates that warning.
+  if ! verify_unit "$REFRESH_UNIT_SRC" "dashboard-refresh.service"; then
+    exit 1
+  fi
+  if ! verify_unit "$REFRESH_TIMER_SRC" "dashboard-refresh.timer"; then
+    exit 1
+  fi
 
   local script_changed=false unit_changed=false helper_changed=false
   local snap_changed=false snap_unit_changed=false wiki_unit_changed=false
+  local tab_changed=false refresh_unit_changed=false refresh_timer_changed=false
   if ! cmp -s "$SCRIPT_SRC" "$SCRIPT_DST"; then
     script_changed=true
   fi
@@ -151,10 +171,21 @@ main() {
   if ! cmp -s "$WIKI_UNIT_SRC" "$WIKI_UNIT_DST"; then
     wiki_unit_changed=true
   fi
+  if ! cmp -s "$TAB_SRC" "$TAB_DST"; then
+    tab_changed=true
+  fi
+  if ! cmp -s "$REFRESH_UNIT_SRC" "$REFRESH_UNIT_DST"; then
+    refresh_unit_changed=true
+  fi
+  if ! cmp -s "$REFRESH_TIMER_SRC" "$REFRESH_TIMER_DST"; then
+    refresh_timer_changed=true
+  fi
 
   if [[ "$script_changed" == false && "$unit_changed" == false \
         && "$helper_changed" == false && "$snap_changed" == false \
-        && "$snap_unit_changed" == false && "$wiki_unit_changed" == false ]]; then
+        && "$snap_unit_changed" == false && "$wiki_unit_changed" == false \
+        && "$tab_changed" == false && "$refresh_unit_changed" == false \
+        && "$refresh_timer_changed" == false ]]; then
     log INFO "no-op, deployed copy matches ${remote_sha:0:7}"
     exit 0
   fi
@@ -183,10 +214,23 @@ main() {
     log INFO "Installing wiki-site.service → ${WIKI_UNIT_DST}"
     install -m 0644 -o root -g root "$WIKI_UNIT_SRC" "$WIKI_UNIT_DST"
   fi
+  if [[ "$tab_changed" == true ]]; then
+    log INFO "Installing kiosk-tab → ${TAB_DST}"
+    install -m 0755 -o root -g root "$TAB_SRC" "$TAB_DST"
+  fi
+  if [[ "$refresh_unit_changed" == true ]]; then
+    log INFO "Installing dashboard-refresh.service → ${REFRESH_UNIT_DST}"
+    install -m 0644 -o root -g root "$REFRESH_UNIT_SRC" "$REFRESH_UNIT_DST"
+  fi
+  if [[ "$refresh_timer_changed" == true ]]; then
+    log INFO "Installing dashboard-refresh.timer → ${REFRESH_TIMER_DST}"
+    install -m 0644 -o root -g root "$REFRESH_TIMER_SRC" "$REFRESH_TIMER_DST"
+  fi
 
   # Daemon-reload once if any unit drifted.
   if [[ "$unit_changed" == true || "$snap_unit_changed" == true \
-        || "$wiki_unit_changed" == true ]]; then
+        || "$wiki_unit_changed" == true || "$refresh_unit_changed" == true \
+        || "$refresh_timer_changed" == true ]]; then
     systemctl daemon-reload
   fi
 
@@ -215,6 +259,15 @@ main() {
     systemctl enable --now "$WIKI_UNIT" >/dev/null 2>&1 || true
     log INFO "Restarting ${WIKI_UNIT}"
     systemctl restart "$WIKI_UNIT"
+  fi
+
+  # dashboard-refresh.timer reloads only the dashboard tab on a 6h cadence; it
+  # needs no display restart. enable --now arms it when first deployed and heals
+  # a host where it was left disabled. kiosk-tab (the timer's ExecStart, also
+  # called by surface over SSH) is a plain helper install — nothing to restart.
+  if [[ "$refresh_unit_changed" == true || "$refresh_timer_changed" == true ]]; then
+    systemctl enable --now "$REFRESH_TIMER" >/dev/null 2>&1 || true
+    log INFO "Armed ${REFRESH_TIMER}"
   fi
 
   log INFO "Deployed ${remote_sha:0:7}"
