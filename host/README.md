@@ -1,10 +1,32 @@
 # host/ — office display host plumbing (pve2)
 
-The pve2-side of the office display: the systemd units + scripts that point the
-HDMI screen at a URL and serve a live frame. Deployed to pve2 by a self-hosted
+The pve2-side of the office display: the systemd units + scripts that run the
+screen's browser and serve a live frame. Deployed to pve2 by a self-hosted
 gitops loop that pulls **this** repo. (Moved here from `homeassistant-config`;
 it's a generic display host, no longer HA-specific. `surface` — the workstation
-CLI in this repo's `bin/` — drives `kiosk-show` here over SSH.)
+CLI in this repo's `bin/` — drives `kiosk-tab`/`kiosk-show` here over SSH.)
+
+## The browser model
+
+The display runs **one persistent, full-UI Chromium** (`browser` mode in
+`dashboard-kiosk.sh`), under an openbox WM, with a DevTools endpoint bound to
+`127.0.0.1:9222`. It is *not* a locked kiosk: it has tabs and an address bar, so
+the screen can be driven by hand. The household dashboard is just the first
+("home") tab.
+
+- **`kiosk-tab`** drives tabs in that running instance over the Chrome DevTools
+  Protocol — `open URL` (new focused tab), `home` (refocus the dashboard tab),
+  `list`, `close`, `refresh-home`. It **never restarts the browser**, so tabs the
+  user opened survive. This is what `surface page/url/show/home/stop` call.
+- **`kiosk-show`** is the heavier lever: it writes the boot/home state file and
+  *restarts* the browser. Use it only to set the home tab or hard-reset
+  (`--dashboard`), or to drop into the legacy fullscreen `--kiosk` mode (no tabs,
+  no debug port — an explicit escape hatch).
+- **`dashboard-refresh.timer`** fires `kiosk-tab refresh-home` every 6h to reload
+  *only* the dashboard tab (a websocket `Page.reload`, invisible, no focus/order
+  change). It replaces the old whole-process `RuntimeMaxSec=21600` recycle, which
+  in a persistent browser would have wiped the user's open tabs. It still keeps
+  the dashboard tab under the ~7h point where its V8 heap OOMs (#308).
 
 ## File map (on pve2)
 
@@ -13,6 +35,9 @@ CLI in this repo's `bin/` — drives `kiosk-show` here over SSH.)
 | `dashboard-kiosk.sh` | `/usr/local/bin/dashboard-kiosk.sh` | gitops loop |
 | `dashboard-kiosk.service` | `/etc/systemd/system/dashboard-kiosk.service` | gitops loop |
 | `kiosk-show` | `/usr/local/bin/kiosk-show` | gitops loop |
+| `kiosk-tab` | `/usr/local/bin/kiosk-tab` | gitops loop |
+| `dashboard-refresh.service` | `/etc/systemd/system/dashboard-refresh.service` | gitops loop |
+| `dashboard-refresh.timer` | `/etc/systemd/system/dashboard-refresh.timer` | gitops loop |
 | `snapshot-server` | `/usr/local/bin/snapshot-server` | gitops loop |
 | `snapshot-server.service` | `/etc/systemd/system/snapshot-server.service` | gitops loop |
 | `wiki-site.service` | `/etc/systemd/system/wiki-site.service` | gitops loop |
@@ -20,12 +45,13 @@ CLI in this repo's `bin/` — drives `kiosk-show` here over SSH.)
 | `gitops-pull.service` | `/etc/systemd/system/dashboard-kiosk-gitops.service` | bootstrap only |
 | `gitops-pull.timer` | `/etc/systemd/system/dashboard-kiosk-gitops.timer` | bootstrap only |
 
-Runtime state (`/etc/default/dashboard-kiosk`, written by `kiosk-show`), the
-ephemeral served page dir (`/opt/claude-kiosk`, pushed by `surface page`), and
-the durable published-site dir (`/opt/claude-kiosk-wiki`, pushed by `surface
-push-site`) are NOT gitops-managed — only the unit that serves the latter is.
-The unit/state-file names keep the `dashboard-kiosk`/`kiosk-show` prefix for
-continuity; only the *source* moved repos.
+Runtime state — `/etc/default/dashboard-kiosk` (written by `kiosk-show`), the
+browser profile dir `/var/lib/dashboard-kiosk/profile` (created by
+`dashboard-kiosk.sh`), the ephemeral served page dir (`/opt/claude-kiosk`, pushed
+by `surface page`), and the durable published-site dir (`/opt/claude-kiosk-wiki`,
+pushed by `surface push-site`) — is NOT gitops-managed; only the unit that serves
+the latter is. The unit/state-file names keep the `dashboard-kiosk`/`kiosk-show`
+prefix for continuity; only the *source* moved repos.
 
 **`wiki-site.service` vs. the ephemeral page server.** `surface page` runs a
 *transient* `claude-kiosk-www` (`systemd-run`, :8088) over `/opt/claude-kiosk`,
@@ -44,6 +70,32 @@ this host and the wiki is private (the push itself goes over SSH, not the port).
 fetch`/`reset --hard origin/main` on `/opt/office-presence`, validates with
 `bash -n` / `py_compile` / `systemd-analyze verify`, and reinstalls + restarts
 only the artifacts that drifted (`cmp -s`). No-op polls touch nothing.
+
+Adding the three new artifacts (`kiosk-tab`, `dashboard-refresh.{service,timer}`)
+converges over **two polls**: the first poll runs the *old* `gitops-pull.sh` (it
+doesn't know the new files), the second runs the updated one that installs and
+arms them. Force it with two back-to-back `systemctl start
+dashboard-kiosk-gitops.service` runs.
+
+## Cutover to the persistent browser
+
+The default *mode* changed (`kiosk` → `browser`), but the live state file
+`/etc/default/dashboard-kiosk` is runtime state, **not** gitops-managed — if it
+still says `KIOSK_MODE=kiosk` from before, the screen keeps coming up locked even
+after the code deploys. Flip it once, as root on pve2:
+
+```bash
+# Optional: preserve existing Chromium sessions (e.g. a Grafana login) by
+# seeding the new dedicated profile from the old default profile.
+[ -d /var/lib/dashboard-kiosk/profile ] || \
+  cp -a /root/.config/chromium /var/lib/dashboard-kiosk/profile 2>/dev/null || true
+
+kiosk-show --dashboard      # writes KIOSK_MODE=browser + restarts into the browser
+```
+
+After that, `dashboard-kiosk.sh`'s own default is `browser` too, so reboots come
+up interactive. Roll back with `kiosk-show --kiosk <url>` for a one-off fullscreen
+view, or revert the repo to restore the old kiosk default.
 
 ## Bootstrap / cutover on pve2
 

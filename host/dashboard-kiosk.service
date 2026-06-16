@@ -6,16 +6,14 @@ Wants=network-online.target
 [Service]
 Type=simple
 ExecStart=/usr/bin/xinit /usr/local/bin/dashboard-kiosk.sh -- :0
-# Restart=always (not on-failure) so the clean SIGTERM driven by
-# RuntimeMaxSec below also triggers a respawn — on-failure would not.
+# Restart only on crash. The whole-process 6h recycle that used to live here
+# (RuntimeMaxSec=21600, to defeat the Chromium V8 heap leak #308 that OOMs the
+# dashboard tab after ~7h) is gone: in the persistent browser it would wipe out
+# the user's open tabs. dashboard-refresh.timer now clears that leak by
+# reloading ONLY the dashboard tab (kiosk-tab refresh-home), leaving every
+# other tab — and the browser process — untouched.
 Restart=always
 RestartSec=10
-# Recycle every 6h to defeat the Chromium V8 heap leak (#308): the
-# dashboard tab OOMs after ~7h (peak ~5.2 GB), then Chromium falls
-# back to its new-tab UI while the service stays green. 21600s caps
-# uptime under the observed failure point. Costs 4 brief flickers/day
-# the household already tolerates from gitops-driven restarts.
-RuntimeMaxSec=21600
 
 [Install]
 WantedBy=multi-user.target

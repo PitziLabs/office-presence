@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# kiosk-show — point pve2's HDMI display at a URL.
+# kiosk-show — (re)launch pve2's HDMI display, pointed at a home URL.
+#
+# This sets the *boot/home* state and RESTARTS the browser. For everyday
+# "put this on the screen" work use `kiosk-tab open URL` / `surface` instead —
+# those add a tab to the running browser without a restart, so open tabs
+# survive. Reach for kiosk-show only to set the home tab or hard-reset.
 #
 # Usage:
-#   kiosk-show URL                  Browser mode (windowed Chromium with chrome).
-#   kiosk-show --browser URL        Explicit browser mode.
-#   kiosk-show --kiosk URL          Fullscreen kiosk mode (no chrome, no WM).
-#   kiosk-show --dashboard          Snap back to the HA kiosk dashboard.
+#   kiosk-show URL                  Persistent browser, URL as the home tab.
+#   kiosk-show --browser URL        Explicit persistent-browser mode.
+#   kiosk-show --kiosk URL          Fullscreen single-page kiosk (no WM, no
+#                                   DevTools port; drops any open tabs).
+#   kiosk-show --dashboard          Launch the persistent browser on the
+#                                   household dashboard (the home tab).
 #   kiosk-show --show               Print current state.
 #   kiosk-show --help               This message.
 #
@@ -13,7 +20,7 @@
 # State file is mutable runtime state — NOT managed by the gitops loop.
 #
 # Intended for SSH-driven workflows:
-#   ssh -J root@pve.local root@pve2 'kiosk-show https://example.com'
+#   ssh -J root@pve.local root@pve2 'kiosk-show --dashboard'
 set -euo pipefail
 
 readonly STATE_FILE=/etc/default/dashboard-kiosk
@@ -21,7 +28,8 @@ readonly DASHBOARD_URL="http://homeassistant.local:8123/dashboard-kiosk/home"
 readonly UNIT=dashboard-kiosk.service
 
 usage() {
-  sed -n '3,13p' "$0" | sed 's/^# \{0,1\}//'
+  # Print the Usage: block from the header comment (up to the blank "#" line).
+  sed -n '/^# Usage:/,/^#$/p' "$0" | sed 's/^# \{0,1\}//'
 }
 
 require_root() {
@@ -62,12 +70,12 @@ case "${1:-}" in
     if [[ -r "$STATE_FILE" ]]; then
       cat "$STATE_FILE"
     else
-      echo "(no state file — defaults apply: KIOSK_MODE=kiosk, KIOSK_URL=${DASHBOARD_URL})"
+      echo "(no state file — defaults apply: KIOSK_MODE=browser, KIOSK_URL=${DASHBOARD_URL})"
     fi
     exit 0
     ;;
   --dashboard)
-    write_state kiosk "$DASHBOARD_URL"
+    write_state browser "$DASHBOARD_URL"
     exit 0
     ;;
   --kiosk)

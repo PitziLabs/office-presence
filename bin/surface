@@ -2,25 +2,29 @@
 # surface — drive the office display (pve2 HDMI) from the workstation.
 # Claude's primary office-presence output channel; see README.md.
 #
+# The display runs ONE persistent, full-UI browser. page/url/show each open a
+# NEW, focused tab in it over CDP (via pve2's kiosk-tab) — they never restart
+# the browser, so tabs you open by hand survive and you can flip between them.
+#
 # Subcommands:
-#   surface page  NAME [opts]   Serve a library page (pages/) — offline Mermaid.
-#   surface url   NAME [opts]   Show a saved favorite URL (urls.json), fullscreen.
-#   surface show  URL  [opts]   Show any http(s) URL, fullscreen.
+#   surface page  NAME [opts]   Serve a library page (pages/) in a new tab.
+#   surface url   NAME [opts]   Open a saved favorite URL (urls.json) in a new tab.
+#   surface show  URL  [opts]   Open any http(s) URL in a new tab.
 #   surface push-site DIR       Publish a static site dir to pve2 (durable, :8765).
 #   surface save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
 #   surface list                List library pages + URL favorites.
 #   surface snap  [--open]      Grab the current frame → ./surface-<UTC>.png.
-#   surface verify [--open]     Frame + intended-vs-loaded URL, for a Claude vision check.
-#   surface home                Snap back to the household HA dashboard.
-#   surface stop                Stop the web server and snap back home.
-#   surface state               Print surface + web-server state.
+#   surface verify [--open]     Frame + open-tab list, for a Claude vision check.
+#   surface home                Focus the household dashboard (home) tab.
+#   surface stop                Stop the page server, close its tabs, focus home.
+#   surface state               Print open tabs + page-server state.
 #   surface help                This message.
 #
 # Options: --open (xdg-open the snapshot), --no-snap, --settle SECS, --port N
 #
-# Requires SSH to pve2 via the pve jump host, plus kiosk-show + snapshot-server
-# + xdotool/scrot on pve2 (deployed there by the homeassistant-config gitops
-# loop). This tool is the workstation half only.
+# Requires SSH to pve2, plus kiosk-tab + kiosk-show + snapshot-server +
+# xdotool/scrot on pve2 (deployed there by this repo's host/ gitops loop).
+# This tool is the workstation half only.
 set -euo pipefail
 
 # Connect straight to pve2 — it's on the LAN and keyed for this workstation
@@ -57,7 +61,6 @@ PORT=8088
 SETTLE=7
 DO_SNAP=1
 DO_OPEN=0
-URL=""   # set before point_surface()
 
 die() { echo "surface: $*" >&2; exit 1; }
 usage() { awk 'NR==1{next} /^#/{sub(/^# ?/,"");print;next} {exit}' "$0"; }
@@ -139,15 +142,26 @@ start_www() {
     echo 'surface: serving ${CONTENT_DIR} on :${PORT}'
   "
 }
-point_surface() {  # uses global $URL
-  local current
-  current=$("${SSH[@]}" "kiosk-show --show 2>/dev/null | sed -n 's/^KIOSK_URL=//p'" || true)
-  if [[ "$current" == "$URL" ]]; then
-    echo "surface: already on ${URL} — refreshing (F5)"
-    "${SSH[@]}" "DISPLAY=:0 XAUTHORITY=/root/.Xauthority xdotool key F5" || true
-  else
-    "${SSH[@]}" "kiosk-show --kiosk '${URL}'"
+open_tab() {  # $1 = url — open it as a new, focused tab in the persistent browser
+  "${SSH[@]}" "kiosk-tab open '$1'"
+}
+list_tabs_pretty() {  # render `kiosk-tab list` (id<TAB>url<TAB>title) with friendly names
+  local out
+  out=$("${SSH[@]}" "kiosk-tab list" 2>/dev/null) || true
+  if [[ -z "$out" ]]; then
+    echo "  (no interactive browser reachable — try: surface home)"
+    return
   fi
+  local id url title friendly
+  while IFS=$'\t' read -r id url title; do
+    [[ -n "$url" ]] || continue
+    friendly=$(resolve_friendly "$url")
+    if [[ -n "$friendly" ]]; then
+      printf '  %s\n      %s\n' "$friendly" "$url"
+    else
+      printf '  %s  %s\n' "${title:-(untitled)}" "$url"
+    fi
+  done <<< "$out"
 }
 snapshot() {
   # Fetched THROUGH the ssh jump (curl on pve2 → stdout), independent of
@@ -179,22 +193,15 @@ print("")
 PY
 }
 verify_display() {
-  # On-demand vision check: report what the display SHOULD show (intended URL,
-  # resolved to a friendly name) vs what Chromium actually loaded, plus a frame
-  # to eyeball. systemd's Restart=always already covers crashes; this catches
-  # the states it can't — a stale Grafana login, blank/error page, wrong URL.
-  local expected actual friendly drift
-  expected=$("${SSH[@]}" "sed -n 's/^KIOSK_URL=//p' /etc/default/dashboard-kiosk 2>/dev/null | tail -n1" || true)
-  actual=$("${SSH[@]}" "pgrep -a chromium | grep -oE 'https?://[^ ]+' | head -1" || true)
-  [[ -n "$expected" ]] || expected="(no state file — default dashboard)"
-  friendly=$(resolve_friendly "$expected"); [[ -n "$friendly" ]] || friendly="(unrecognised — ad-hoc URL)"
-  [[ "$expected" == "$actual" ]] && drift="MATCH" || drift="DRIFT — loaded != intended"
-  echo "expected : ${friendly}"
-  echo "           ${expected}"
-  echo "loaded   : ${actual:-<none / not running>}"
-  echo "url check: ${drift}"
+  # On-demand vision check. The display is a multi-tab browser now, so there's
+  # no single "intended" URL: list the open tabs (with friendly names) and grab
+  # a frame. A Claude session Reads the PNG to confirm the frontmost tab shows
+  # the expected content (not a stale Grafana login, a blank, or an error).
+  # systemd's Restart=always already covers crashes; this catches what it can't.
+  echo "open tabs:"
+  list_tabs_pretty
   snapshot
-  echo "→ Read the PNG and confirm it shows the expected content (not a Grafana login wall, blank, or error)."
+  echo "→ Read the PNG and confirm the frontmost tab shows the expected content (not a login wall, blank, or error)."
 }
 
 serve_page() {  # $1 = name|alias
@@ -202,14 +209,13 @@ serve_page() {  # $1 = name|alias
   echo "surface: page '$1' → ${file}"
   push_dir "$PAGES_DIR"
   start_www
-  URL="http://localhost:${PORT}/${file}"
-  point_surface
+  open_tab "http://localhost:${PORT}/${file}"
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
-show_url() {  # $1 = url
+show_url() {  # $1 = url — open it in a new focused tab
   [[ "$1" =~ ^https?:// ]] || die "URL must start with http(s)://: $1"
-  "${SSH[@]}" "kiosk-show --kiosk '$1'"
-  echo "surface: showing $1"
+  open_tab "$1"
+  echo "surface: showing $1 (new tab)"
   [[ "$DO_SNAP" == 1 ]] && { sleep "$SETTLE"; snapshot; }
 }
 push_site() {  # $1 = local built site dir → durable pve2 server (does NOT touch the display)
@@ -277,9 +283,21 @@ case "$cmd" in
   list)  list_all ;;
   snap)  snapshot ;;
   verify) verify_display ;;
-  home)  "${SSH[@]}" "kiosk-show --dashboard" ;;
-  stop)  "${SSH[@]}" "kiosk-show --dashboard; systemctl stop ${WWW_UNIT}.service 2>/dev/null; systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null; rm -rf ${CONTENT_DIR}; echo 'surface: stopped web server, snapped back to dashboard'" ;;
-  state) "${SSH[@]}" "kiosk-show --show; echo '--- web server ---'; systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;
+  # Focus the dashboard tab if the browser's up; if it's in fullscreen kiosk
+  # mode (no debug port), relaunch the persistent browser on the dashboard.
+  home)  "${SSH[@]}" "kiosk-tab home 2>/dev/null || kiosk-show --dashboard" ;;
+  # Close the page-server's tabs, stop the server, wipe its content, focus home.
+  # Leaves any other tabs (yours, ad-hoc URLs) alone — only the served page goes.
+  stop)  "${SSH[@]}" "
+           kiosk-tab close-origin 'http://localhost:${PORT}/' 2>/dev/null || true
+           systemctl stop ${WWW_UNIT}.service 2>/dev/null
+           systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null
+           rm -rf ${CONTENT_DIR}
+           kiosk-tab home 2>/dev/null || true
+           echo 'surface: stopped page server, closed its tabs, focused the dashboard'" ;;
+  state) echo "open tabs:"; list_tabs_pretty
+         echo '--- page web server ---'
+         "${SSH[@]}" "systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;
   help|-h|--help) usage ;;
   *)     die "unknown command '$cmd' — try: surface help" ;;
 esac
