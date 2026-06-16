@@ -32,6 +32,16 @@ PROFILE_DIR="/var/lib/dashboard-kiosk/profile"
 # so --remote-allow-origins=* is not a LAN exposure (only local pve2 processes
 # can reach :9222).
 DEBUG_PORT="9222"
+# Prefer Google Chrome over Chromium: distro Chromium lost Google Sign-in / Sync
+# API access in 2021, so account sync (bookmarks/history) only works on real
+# Chrome. Fall back to Chromium if Chrome isn't installed (the engine, flags,
+# and CDP plumbing are identical either way). google-chrome-stable is installed
+# on pve2 out-of-band (apt, Google's repo) — it is NOT gitops-managed.
+BROWSER="$(command -v google-chrome-stable || command -v google-chrome || command -v chromium || command -v chromium-browser || true)"
+if [ -z "${BROWSER}" ]; then
+  echo "dashboard-kiosk: no google-chrome/chromium binary found on PATH" >&2
+  exit 1
+fi
 
 if [ -r /etc/default/dashboard-kiosk ]; then
   # Parse the state file literally — do NOT source it. Sourcing runs it as
@@ -54,7 +64,7 @@ case "${KIOSK_MODE}" in
   kiosk)
     # Locked fullscreen single page — no WM, cursor hidden.
     unclutter -idle 3 -root &
-    exec chromium \
+    exec "${BROWSER}" \
       --no-sandbox \
       --kiosk \
       --noerrdialogs \
@@ -64,6 +74,7 @@ case "${KIOSK_MODE}" in
       --disable-features=TranslateUI \
       --check-for-update-interval=31536000 \
       --force-device-scale-factor=1 \
+      --password-store=basic \
       --window-size=2560,1440 \
       --window-position=0,0 \
       "${KIOSK_URL}"
@@ -75,7 +86,14 @@ case "${KIOSK_MODE}" in
     # driven by hand. KIOSK_URL is the initial (home) tab.
     mkdir -p "${PROFILE_DIR}"
     openbox &
-    exec chromium \
+    # --password-store=basic: this minimal xinit session has no Secret Service
+    # (no gnome-keyring/kwallet, no session DBus), so Chrome's default attempt to
+    # use the freedesktop secret portal fails to initialize — which hangs the
+    # browser sign-in dialog after OAuth and leaves cookie encryption unstable
+    # (sessions don't persist). `basic` encrypts secrets with a profile-local key
+    # instead: no DBus round-trip, and a stable key so logins + Sync tokens stick
+    # across restarts. Weak crypto (known key), acceptable on a single-user box.
+    exec "${BROWSER}" \
       --no-sandbox \
       --no-first-run \
       --no-default-browser-check \
@@ -83,6 +101,7 @@ case "${KIOSK_MODE}" in
       --disable-features=TranslateUI \
       --check-for-update-interval=31536000 \
       --force-device-scale-factor=1 \
+      --password-store=basic \
       --user-data-dir="${PROFILE_DIR}" \
       --remote-debugging-address=127.0.0.1 \
       --remote-debugging-port="${DEBUG_PORT}" \

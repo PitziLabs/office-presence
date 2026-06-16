@@ -23,12 +23,18 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
 ## Key facts
 
 - **Persistent browser, not a kiosk:** the display runs ONE long-lived full-UI
-  Chromium (tabs + address bar) under openbox, with a DevTools port on
+  **Google Chrome** (tabs + address bar) under openbox, with a DevTools port on
   `127.0.0.1:9222`. `surface page/url/show` open a **new focused tab** via
   `kiosk-tab` (CDP) — they never restart the browser, so hand-opened tabs
   survive. Don't reintroduce `--kiosk` as the default or drop the `:9222`
   debug port — both are load-bearing. `--kiosk` remains an explicit fullscreen
   escape hatch only.
+- **Chrome, not Chromium, and `--password-store=basic`:** the display uses
+  `google-chrome-stable` because distro Chromium lost Google Sync/Sign-in API
+  access in 2021 (Chris syncs his bookmarks there). The keyless xinit session
+  has no Secret Service, so Chrome runs with `--password-store=basic` — without
+  it, browser sign-in permahangs after OAuth and logins don't persist. Don't drop
+  that flag, and don't expect Sync to work if it ever falls back to Chromium.
 - **Drive the screen:** `surface page <name>` / `surface url <name>` /
   `surface show <url>` (each → a new tab); `surface list` to discover;
   `surface home` to focus the household dashboard tab; `surface snap --open` to
@@ -43,8 +49,9 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
   if a box ever needs the hop. From a network-isolated cloud session you cannot
   reach pve2 at all — that requires a LAN-connected (local) session.
 - **Dependency:** `surface` needs `kiosk-tab` + `kiosk-show` + `snapshot-server`
-  installed on pve2 (by this repo's `host/` gitops loop) and `xdotool`/`scrot` +
-  `openbox` there. If `surface` errors on the SSH step, check that plumbing
+  installed on pve2 (by this repo's `host/` gitops loop) and, installed
+  out-of-band (apt, NOT gitops-managed), `google-chrome-stable` + `openbox` +
+  `xdotool`/`scrot`. If `surface` errors on the SSH step, check that plumbing
   first; if `kiosk-tab` says "no DevTools endpoint", the screen is in fullscreen
   kiosk mode — `surface home` relaunches the interactive browser.
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
