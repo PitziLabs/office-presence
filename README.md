@@ -33,10 +33,10 @@ default, not a coupling.
 ## Install
 
 ```bash
-./install.sh        # symlinks bin/* into ~/.local/bin (already on PATH)
+./install.sh        # symlinks bin/* into ~/.local/bin, skills/* into ~/.claude/skills
 ```
 
-Symlinks, so `git pull` updates the installed tools in place.
+Symlinks, so `git pull` updates the installed tools (and skills) in place.
 
 ## Use
 
@@ -69,6 +69,16 @@ heavy WebGL), `--port N`.
 
 If the surface is already on the target URL, re-serving a page refreshes with
 `F5` (no Chromium relaunch / flicker) instead of a full restart.
+
+## Claude skill (`skills/surface/`)
+
+`skills/surface/SKILL.md` is the **playbook** for driving the display — the
+identify → show → file workflow, the source map (Grafana / Axiom / GitHub / HA /
+Firewalla), the verify-with-vision step, and this CLI's reference. `install.sh`
+symlinks it to `~/.claude/skills/surface`, so every local Claude session inherits
+`/surface <X>` ("surface the last 30 days of firewall blocks", etc.). The skill is
+the single source of truth — the global and home `CLAUDE.md` files only point at
+it, so edits land here and propagate via the symlink.
 
 ## Libraries
 

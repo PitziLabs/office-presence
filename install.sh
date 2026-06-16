@@ -16,3 +16,15 @@ case ":$PATH:" in
   *":$BIN:"*) ;;
   *) echo "NOTE: $BIN is not on PATH — add it to your shell profile." >&2 ;;
 esac
+
+# Symlink any bundled Claude skills into the user skills dir so every local
+# Claude session inherits them (same git-pull-updates-in-place trick as bin/).
+if [ -d "$DIR/skills" ]; then
+  SKILLS="${HOME}/.claude/skills"
+  mkdir -p "$SKILLS"
+  for skill in "$DIR"/skills/*/; do
+    name="$(basename "$skill")"
+    ln -sfn "${skill%/}" "${SKILLS}/${name}"
+    echo "installed skill: ${SKILLS}/${name} -> ${skill%/}"
+  done
+fi

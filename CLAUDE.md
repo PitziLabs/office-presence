@@ -45,6 +45,15 @@ The **workstation control surface** for Claude's office presence — installed o
   (pinned). Don't switch them back to a CDN import.
 - **Privacy:** pages embed internal IPs — this repo stays **private**.
 
+## The `/surface` skill
+
+- `skills/surface/SKILL.md` is the **single source of truth** for the
+  surface playbook (identify → show → file, source map, verify-with-vision,
+  CLI reference). `install.sh` symlinks it to `~/.claude/skills/surface`, so
+  every local Claude inherits `/surface <X>`. The global `~/.claude/CLAUDE.md`
+  and home `~/CLAUDE.md` only carry one-line pointers to it — **edit the skill
+  here**, not those files, to change behavior.
+
 ## Conventions
 
 - Add a page: HTML in `pages/` linking the shared `assets/`, plus a
