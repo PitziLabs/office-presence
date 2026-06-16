@@ -8,11 +8,26 @@ CLI in this repo's `bin/` — drives `kiosk-tab`/`kiosk-show` here over SSH.)
 
 ## The browser model
 
-The display runs **one persistent, full-UI Chromium** (`browser` mode in
+The display runs **one persistent, full-UI browser** (`browser` mode in
 `dashboard-kiosk.sh`), under an openbox WM, with a DevTools endpoint bound to
 `127.0.0.1:9222`. It is *not* a locked kiosk: it has tabs and an address bar, so
 the screen can be driven by hand. The household dashboard is just the first
 ("home") tab.
+
+The browser is **Google Chrome** (`google-chrome-stable`), not distro Chromium:
+distro Chromium lost Google Sign-in / Sync API access in 2021, so account Sync
+(bookmarks/history) only works on real Chrome. `dashboard-kiosk.sh` resolves the
+binary at launch — Chrome preferred, Chromium as fallback — so the engine, flags,
+and CDP plumbing are identical either way. **Chrome is installed out-of-band via
+apt (Google's repo); it is NOT gitops-managed** (like `openbox`/`xdotool`).
+
+Chrome launches with **`--password-store=basic`**. This minimal xinit session has
+no Secret Service (no gnome-keyring/kwallet, no session DBus), so Chrome's default
+attempt to use the freedesktop secret portal fails to initialize — which hangs the
+browser sign-in dialog after OAuth and leaves cookie encryption unstable (logins
+don't persist). `basic` stores the os_crypt key in the profile instead: no DBus
+round-trip, stable key, so Sync tokens and site logins survive restarts. The
+tradeoff is weak crypto (known key), acceptable on a single-user box.
 
 - **`kiosk-tab`** drives tabs in that running instance over the Chrome DevTools
   Protocol — `open URL` (new focused tab), `home` (refocus the dashboard tab),
