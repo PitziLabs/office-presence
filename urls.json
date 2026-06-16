@@ -52,5 +52,9 @@
   "claude-runner-fleet": {
     "url": "https://pitzilabs.grafana.net/d/claude-runner-fleet?from=now-24h&to=now&refresh=30s&kiosk",
     "title": "Claude Runner Fleet"
+  },
+  "interviewing": {
+    "url": "http://localhost:8765/#interviewing-2",
+    "title": "Job pipeline \u2014 Interviewing (live)"
   }
 }
