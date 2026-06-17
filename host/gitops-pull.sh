@@ -237,6 +237,11 @@ main() {
   # Helper-only changes don't affect the running display; skip the
   # display restart so a display-show update doesn't flicker the screen.
   if [[ "$script_changed" == true || "$unit_changed" == true ]]; then
+    # enable is idempotent and heals a host where the display unit was never
+    # enabled for boot — matching how snapshot-server / wiki-site /
+    # dashboard-refresh.timer are handled below. Without this the display
+    # comes up only until the next reboot.
+    systemctl enable "$DISPLAY_UNIT" >/dev/null 2>&1 || true
     log INFO "Restarting ${DISPLAY_UNIT}"
     systemctl restart "$DISPLAY_UNIT"
   fi
