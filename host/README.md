@@ -146,8 +146,9 @@ systemctl daemon-reload
 systemctl enable --now dashboard-display-gitops.timer
 systemctl start dashboard-display-gitops.service
 
-# 5. Verify.
+# 5. Verify (the gitops run enables the display unit for boot; confirm it).
 systemctl is-active dashboard-display.service snapshot-server.service
+systemctl is-enabled dashboard-display.service
 tail -n 5 /var/log/dashboard-display-gitops.log
 ```
 
