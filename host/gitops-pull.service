@@ -1,7 +1,7 @@
 [Unit]
 Description=Pull host updates from git and redeploy
 Documentation=https://github.com/PitziLabs/homeassistant-config/blob/main/host/README.md
-After=network-online.target dashboard-kiosk.service
+After=network-online.target dashboard-display.service
 Wants=network-online.target
 
 [Service]

@@ -1,16 +1,16 @@
 [Unit]
-Description=Home Assistant Dashboard Kiosk
+Description=Home Assistant Dashboard Display
 After=network-online.target
 Wants=network-online.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/xinit /usr/local/bin/dashboard-kiosk.sh -- :0
+ExecStart=/usr/bin/xinit /usr/local/bin/dashboard-display.sh -- :0
 # Restart only on crash. The whole-process 6h recycle that used to live here
 # (RuntimeMaxSec=21600, to defeat the Chromium V8 heap leak #308 that OOMs the
 # dashboard tab after ~7h) is gone: in the persistent browser it would wipe out
 # the user's open tabs. dashboard-refresh.timer now clears that leak by
-# reloading ONLY the dashboard tab (kiosk-tab refresh-home), leaving every
+# reloading ONLY the dashboard tab (display-tab refresh-home), leaving every
 # other tab — and the browser process — untouched.
 Restart=always
 RestartSec=10

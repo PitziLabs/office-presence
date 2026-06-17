@@ -17,7 +17,7 @@ by name, every session.
 | Half | Where | What |
 |---|---|---|
 | **Control surface** (this repo) | workstation, on `PATH` | the `surface` CLI + the page library (`pages/`) + the URL library (`urls.json`) |
-| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `kiosk-tab` (open/focus tabs over CDP), `kiosk-show` ((re)launch the browser), `snapshot-server` (`:9999` live frame), `dashboard-kiosk.service` (the runner), `dashboard-refresh.timer` (6h dashboard-tab reload), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
+| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `display-tab` (open/focus tabs over CDP), `display-show` ((re)launch the browser), `snapshot-server` (`:9999` live frame), `dashboard-display.service` (the runner), `dashboard-refresh.timer` (6h dashboard-tab reload), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
 
 The display runs **one persistent, full-UI Chromium** (tabs + address bar), not a
 locked kiosk — so the screen can be driven by hand. `surface page/url/show` each
@@ -25,10 +25,10 @@ open a **new focused tab** over the Chrome DevTools Protocol without restarting
 the browser, so tabs you open by hand survive and you can flip between them; the
 household dashboard is just the first ("home") tab.
 
-`surface` is the workstation half — it drives the pve2-resident `kiosk-tab`
-(and `kiosk-show`) over SSH, **directly** to `pve2` (it's on the LAN and keyed for
-this workstation; see the `Host pve2` stanza in `~/.ssh/config`), with connection
-multiplexing so the ~6 calls per command share one connection. Set
+`surface` is the workstation half — it drives the pve2-resident `display-tab`
+(and `display-show`) over SSH, **directly** to `pve2` (it's on the LAN and keyed
+for this workstation; see the `Host pve2` stanza in `~/.ssh/config`), with
+connection multiplexing so the ~6 calls per command share one connection. Set
 `SURFACE_SSH_HOST` to override the target from a box that needs the cluster jump
 host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing lives in
 [`host/`](host/) and is gitops-deployed to pve2 from this repo (private repo →

@@ -22,7 +22,7 @@
 #
 # Options: --open (xdg-open the snapshot), --no-snap, --settle SECS, --port N
 #
-# Requires SSH to pve2, plus kiosk-tab + kiosk-show + snapshot-server +
+# Requires SSH to pve2, plus display-tab + display-show + snapshot-server +
 # xdotool/scrot on pve2 (deployed there by this repo's host/ gitops loop).
 # This tool is the workstation half only.
 set -euo pipefail
@@ -45,8 +45,8 @@ readonly PAGES_DIR="${REPO_DIR}/pages"
 readonly LIBRARY="${PAGES_DIR}/library.json"
 readonly URLS="${REPO_DIR}/urls.json"
 
-readonly CONTENT_DIR="/opt/claude-kiosk"
-readonly WWW_UNIT="claude-kiosk-www"
+readonly CONTENT_DIR="/opt/claude-display"
+readonly WWW_UNIT="claude-display-www"
 readonly SNAP_UNIT="snapshot-server.service"
 readonly SNAP_PORT=9999
 
@@ -129,7 +129,7 @@ PY
 }
 
 # ---- remote helpers ---------------------------------------------------------
-push_dir() {  # $1 = local dir → /opt/claude-kiosk
+push_dir() {  # $1 = local dir → /opt/claude-display
   tar -C "$1" -czf - . | "${SSH[@]}" \
     "rm -rf ${CONTENT_DIR}; mkdir -p ${CONTENT_DIR}; tar -C ${CONTENT_DIR} -xzf -"
 }
@@ -143,11 +143,11 @@ start_www() {
   "
 }
 open_tab() {  # $1 = url — open it as a new, focused tab in the persistent browser
-  "${SSH[@]}" "kiosk-tab open '$1'"
+  "${SSH[@]}" "display-tab open '$1'"
 }
-list_tabs_pretty() {  # render `kiosk-tab list` (id<TAB>url<TAB>title) with friendly names
+list_tabs_pretty() {  # render `display-tab list` (id<TAB>url<TAB>title) with friendly names
   local out
-  out=$("${SSH[@]}" "kiosk-tab list" 2>/dev/null) || true
+  out=$("${SSH[@]}" "display-tab list" 2>/dev/null) || true
   if [[ -z "$out" ]]; then
     echo "  (no interactive browser reachable — try: surface home)"
     return
@@ -285,19 +285,19 @@ case "$cmd" in
   verify) verify_display ;;
   # Focus the dashboard tab if the browser's up; if it's in fullscreen kiosk
   # mode (no debug port), relaunch the persistent browser on the dashboard.
-  home)  "${SSH[@]}" "kiosk-tab home 2>/dev/null || kiosk-show --dashboard" ;;
+  home)  "${SSH[@]}" "display-tab home 2>/dev/null || display-show --dashboard" ;;
   # Close the page-server's tabs, stop the server, wipe its content, focus home.
   # Leaves any other tabs (yours, ad-hoc URLs) alone — only the served page goes.
   stop)  "${SSH[@]}" "
-           kiosk-tab close-origin 'http://localhost:${PORT}/' 2>/dev/null || true
+           display-tab close-origin 'http://localhost:${PORT}/' 2>/dev/null || true
            systemctl stop ${WWW_UNIT}.service 2>/dev/null
            systemctl reset-failed ${WWW_UNIT}.service 2>/dev/null
            rm -rf ${CONTENT_DIR}
-           kiosk-tab home 2>/dev/null || true
+           display-tab home 2>/dev/null || true
            echo 'surface: stopped page server, closed its tabs, focused the dashboard'" ;;
   state) echo "open tabs:"; list_tabs_pretty
          echo '--- page web server ---'
-         "${SSH[@]}" "systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-kiosk-www: inactive'" ;;
+         "${SSH[@]}" "systemctl is-active ${WWW_UNIT}.service 2>/dev/null || echo 'claude-display-www: inactive'" ;;
   help|-h|--help) usage ;;
   *)     die "unknown command '$cmd' — try: surface help" ;;
 esac

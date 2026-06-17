@@ -5,7 +5,7 @@
 # Mirrors the spirit of the HA-side scripts/gitops-sync.sh: timestamped
 # leveled log with in-script rotation, flock against concurrent runs,
 # branch guard, validation before install, and a no-op fast path so the
-# kiosk doesn't restart on every poll.
+# display doesn't restart on every poll.
 #
 # Intended invocation: oneshot systemd service driven by a 5-min timer
 # (see gitops-pull.service / gitops-pull.timer in this directory).
@@ -14,29 +14,29 @@ set -euo pipefail
 
 readonly REPO_DIR="/opt/office-presence"
 readonly REPO_SUBDIR="host"
-readonly LOCK_FILE="/run/dashboard-kiosk-gitops.lock"
-readonly LOG_FILE="/var/log/dashboard-kiosk-gitops.log"
+readonly LOCK_FILE="/run/dashboard-display-gitops.lock"
+readonly LOG_FILE="/var/log/dashboard-display-gitops.log"
 readonly LOG_MAX_BYTES=1048576
 
-readonly SCRIPT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-kiosk.sh"
-readonly SCRIPT_DST="/usr/local/bin/dashboard-kiosk.sh"
-readonly UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-kiosk.service"
-readonly UNIT_DST="/etc/systemd/system/dashboard-kiosk.service"
-readonly HELPER_SRC="${REPO_DIR}/${REPO_SUBDIR}/kiosk-show"
-readonly HELPER_DST="/usr/local/bin/kiosk-show"
+readonly SCRIPT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-display.sh"
+readonly SCRIPT_DST="/usr/local/bin/dashboard-display.sh"
+readonly UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-display.service"
+readonly UNIT_DST="/etc/systemd/system/dashboard-display.service"
+readonly HELPER_SRC="${REPO_DIR}/${REPO_SUBDIR}/display-show"
+readonly HELPER_DST="/usr/local/bin/display-show"
 readonly SNAP_SRC="${REPO_DIR}/${REPO_SUBDIR}/snapshot-server"
 readonly SNAP_DST="/usr/local/bin/snapshot-server"
 readonly SNAP_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/snapshot-server.service"
 readonly SNAP_UNIT_DST="/etc/systemd/system/snapshot-server.service"
 readonly WIKI_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/wiki-site.service"
 readonly WIKI_UNIT_DST="/etc/systemd/system/wiki-site.service"
-readonly TAB_SRC="${REPO_DIR}/${REPO_SUBDIR}/kiosk-tab"
-readonly TAB_DST="/usr/local/bin/kiosk-tab"
+readonly TAB_SRC="${REPO_DIR}/${REPO_SUBDIR}/display-tab"
+readonly TAB_DST="/usr/local/bin/display-tab"
 readonly REFRESH_UNIT_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-refresh.service"
 readonly REFRESH_UNIT_DST="/etc/systemd/system/dashboard-refresh.service"
 readonly REFRESH_TIMER_SRC="${REPO_DIR}/${REPO_SUBDIR}/dashboard-refresh.timer"
 readonly REFRESH_TIMER_DST="/etc/systemd/system/dashboard-refresh.timer"
-readonly KIOSK_UNIT="dashboard-kiosk.service"
+readonly DISPLAY_UNIT="dashboard-display.service"
 readonly SNAP_UNIT="snapshot-server.service"
 readonly WIKI_UNIT="wiki-site.service"
 readonly REFRESH_TIMER="dashboard-refresh.timer"
@@ -93,13 +93,13 @@ main() {
   fi
 
   # Validate before installing so a syntax-broken commit can't put the
-  # kiosk into a crash loop.
+  # display into a crash loop.
   if ! bash -n "$SCRIPT_SRC"; then
-    log ERROR "dashboard-kiosk.sh failed syntax check; refusing to install"
+    log ERROR "dashboard-display.sh failed syntax check; refusing to install"
     exit 1
   fi
   if ! bash -n "$HELPER_SRC"; then
-    log ERROR "kiosk-show failed syntax check; refusing to install"
+    log ERROR "display-show failed syntax check; refusing to install"
     exit 1
   fi
   if ! python3 -m py_compile "$SNAP_SRC" 2>/dev/null; then
@@ -107,7 +107,7 @@ main() {
     exit 1
   fi
   if ! python3 -m py_compile "$TAB_SRC" 2>/dev/null; then
-    log ERROR "kiosk-tab failed python syntax check; refusing to install"
+    log ERROR "display-tab failed python syntax check; refusing to install"
     exit 1
   fi
   # systemd-analyze verify checks ExecStart's first word exists on disk.
@@ -130,7 +130,7 @@ main() {
     log ERROR "${unit_name} failed systemd-analyze verify: ${residual}"
     return 1
   }
-  if ! verify_unit "$UNIT_SRC" "dashboard-kiosk.service"; then
+  if ! verify_unit "$UNIT_SRC" "dashboard-display.service"; then
     exit 1
   fi
   if ! verify_unit "$SNAP_UNIT_SRC" "snapshot-server.service"; then
@@ -141,7 +141,7 @@ main() {
   if ! verify_unit "$WIKI_UNIT_SRC" "wiki-site.service"; then
     exit 1
   fi
-  # dashboard-refresh.service ExecStart is /usr/local/bin/kiosk-tab, which may
+  # dashboard-refresh.service ExecStart is /usr/local/bin/display-tab, which may
   # not be installed yet on first deploy — verify_unit tolerates that warning.
   if ! verify_unit "$REFRESH_UNIT_SRC" "dashboard-refresh.service"; then
     exit 1
@@ -191,15 +191,15 @@ main() {
   fi
 
   if [[ "$script_changed" == true ]]; then
-    log INFO "Installing dashboard-kiosk.sh → ${SCRIPT_DST}"
+    log INFO "Installing dashboard-display.sh → ${SCRIPT_DST}"
     install -m 0755 -o root -g root "$SCRIPT_SRC" "$SCRIPT_DST"
   fi
   if [[ "$unit_changed" == true ]]; then
-    log INFO "Installing dashboard-kiosk.service → ${UNIT_DST}"
+    log INFO "Installing dashboard-display.service → ${UNIT_DST}"
     install -m 0644 -o root -g root "$UNIT_SRC" "$UNIT_DST"
   fi
   if [[ "$helper_changed" == true ]]; then
-    log INFO "Installing kiosk-show → ${HELPER_DST}"
+    log INFO "Installing display-show → ${HELPER_DST}"
     install -m 0755 -o root -g root "$HELPER_SRC" "$HELPER_DST"
   fi
   if [[ "$snap_changed" == true ]]; then
@@ -215,7 +215,7 @@ main() {
     install -m 0644 -o root -g root "$WIKI_UNIT_SRC" "$WIKI_UNIT_DST"
   fi
   if [[ "$tab_changed" == true ]]; then
-    log INFO "Installing kiosk-tab → ${TAB_DST}"
+    log INFO "Installing display-tab → ${TAB_DST}"
     install -m 0755 -o root -g root "$TAB_SRC" "$TAB_DST"
   fi
   if [[ "$refresh_unit_changed" == true ]]; then
@@ -235,14 +235,14 @@ main() {
   fi
 
   # Helper-only changes don't affect the running display; skip the
-  # display restart so a kiosk-show update doesn't flicker the screen.
+  # display restart so a display-show update doesn't flicker the screen.
   if [[ "$script_changed" == true || "$unit_changed" == true ]]; then
-    log INFO "Restarting ${KIOSK_UNIT}"
-    systemctl restart "$KIOSK_UNIT"
+    log INFO "Restarting ${DISPLAY_UNIT}"
+    systemctl restart "$DISPLAY_UNIT"
   fi
 
-  # snapshot-server is independent of the kiosk lifecycle (no PartOf), so a
-  # kiosk-only change no longer needs to touch it. Restart only when its own
+  # snapshot-server is independent of the display lifecycle (no PartOf), so a
+  # display-only change no longer needs to touch it. Restart only when its own
   # script or unit drifted; enable --now is idempotent and also heals a host
   # where it was previously left stopped.
   if [[ "$snap_changed" == true || "$snap_unit_changed" == true ]]; then
@@ -263,7 +263,7 @@ main() {
 
   # dashboard-refresh.timer reloads only the dashboard tab on a 6h cadence; it
   # needs no display restart. enable --now arms it when first deployed and heals
-  # a host where it was left disabled. kiosk-tab (the timer's ExecStart, also
+  # a host where it was left disabled. display-tab (the timer's ExecStart, also
   # called by surface over SSH) is a plain helper install — nothing to restart.
   if [[ "$refresh_unit_changed" == true || "$refresh_timer_changed" == true ]]; then
     systemctl enable --now "$REFRESH_TIMER" >/dev/null 2>&1 || true

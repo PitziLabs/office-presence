@@ -1,6 +1,6 @@
 [Unit]
 Description=Reload the office display's dashboard tab (clears its V8 heap leak)
-After=dashboard-kiosk.service
+After=dashboard-display.service
 # Oneshot fired by dashboard-refresh.timer. Reloads ONLY the household
 # dashboard tab over CDP, in place — no focus change, no tab reorder, every
 # other tab untouched. This replaces the old whole-process 6h RuntimeMaxSec
@@ -8,4 +8,4 @@ After=dashboard-kiosk.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/kiosk-tab refresh-home
+ExecStart=/usr/local/bin/display-tab refresh-home
