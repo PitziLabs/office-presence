@@ -96,10 +96,10 @@ surface stop     # stop the page server, close its tabs, focus home
 The persistent browser launches on the household dashboard across pve2 reboots;
 systemd `Restart=always` recovers crashes, and `dashboard-refresh.timer` reloads
 just the dashboard tab every 6h to clear its heap leak. The pve2 plumbing
-(`kiosk-tab` for tab control, `kiosk-show` to (re)launch, `snapshot-server` on
-:9999, `dashboard-kiosk.service`) is deployed from **this repo's `host/`** by the
-gitops loop — if `surface` fails on the SSH/`kiosk-tab` step, check that plumbing.
-If `kiosk-tab` reports "no DevTools endpoint", the screen is in fullscreen kiosk
+(`display-tab` for tab control, `display-show` to (re)launch, `snapshot-server` on
+:9999, `dashboard-display.service`) is deployed from **this repo's `host/`** by the
+gitops loop — if `surface` fails on the SSH/`display-tab` step, check that plumbing.
+If `display-tab` reports "no DevTools endpoint", the screen is in fullscreen kiosk
 mode (no debug port) — `surface home` relaunches the interactive browser.
 
 ## Example

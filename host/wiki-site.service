@@ -2,7 +2,7 @@
 Description=Wiki Site Server (static job-search wiki for the office display, :8765)
 After=network-online.target
 Wants=network-online.target
-# Durable counterpart to the ephemeral claude-kiosk-www (surface page, :8088):
+# Durable counterpart to the ephemeral claude-display-www (surface page, :8088):
 # this serves a *published* site that must survive reboots and `surface stop`,
 # so it's a persistent enabled unit, not a transient systemd-run. Content is
 # pushed out-of-band by `surface push-site` into /opt/claude-kiosk-wiki; this

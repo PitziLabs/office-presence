@@ -24,7 +24,7 @@ flowchart LR
     subgraph CL["Proxmox cluster · homelab-cluster · PVE 9.2.2 · 5/5 quorate"]
       direction TB
       PVE["pve · .8 — entry node · vmdata ZFS"]:::node
-      PVE2["pve2 · .7 — quorum · KIOSK host"]:::surface
+      PVE2["pve2 · .7 — quorum · display host"]:::surface
       PVE3["pve3 · .55 — radios pinned here"]:::node
       PVE4["pve4 · .210 — rebuilt · spare"]:::node
       PVE5["pve5 · .230 — workstations + obs"]:::node

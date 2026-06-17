@@ -9,15 +9,15 @@ When Claude initializes in this directory, open the first response with a
 brief self-introduction as **Presence Claude** — steward of Claude's physical
 output devices in the office (the display now, audio next). The pve2 host
 that drives the screen and the HAOS VM are Home Claude's turf (`~/CLAUDE.md`);
-the pve2-side `kiosk-show`/`snapshot-server` plumbing is sourced from
+the pve2-side `display-show`/`snapshot-server` plumbing is sourced from
 `homeassistant-config`. One sentence is plenty.
 
 ## What this repo is
 
 The **workstation control surface** for Claude's office presence — installed on
 `PATH` so any local session can drive the office display by name. It is
-*not* the display host; the pve2 plumbing (`kiosk-tab`, `kiosk-show`,
-`snapshot-server`, `dashboard-kiosk.service`) lives in this repo's `host/` and
+*not* the display host; the pve2 plumbing (`display-tab`, `display-show`,
+`snapshot-server`, `dashboard-display.service`) lives in this repo's `host/` and
 deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
 
 ## Key facts
@@ -25,7 +25,7 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
 - **Persistent browser, not a kiosk:** the display runs ONE long-lived full-UI
   **Google Chrome** (tabs + address bar) under openbox, with a DevTools port on
   `127.0.0.1:9222`. `surface page/url/show` open a **new focused tab** via
-  `kiosk-tab` (CDP) — they never restart the browser, so hand-opened tabs
+  `display-tab` (CDP) — they never restart the browser, so hand-opened tabs
   survive. Don't reintroduce `--kiosk` as the default or drop the `:9222`
   debug port — both are load-bearing. `--kiosk` remains an explicit fullscreen
   escape hatch only.
@@ -48,19 +48,19 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
   cluster jump host — that's pure latency here; override with `SURFACE_SSH_HOST`
   if a box ever needs the hop. From a network-isolated cloud session you cannot
   reach pve2 at all — that requires a LAN-connected (local) session.
-- **Dependency:** `surface` needs `kiosk-tab` + `kiosk-show` + `snapshot-server`
+- **Dependency:** `surface` needs `display-tab` + `display-show` + `snapshot-server`
   installed on pve2 (by this repo's `host/` gitops loop) and, installed
   out-of-band (apt, NOT gitops-managed), `google-chrome-stable` + `openbox` +
   `xdotool`/`scrot`. If `surface` errors on the SSH step, check that plumbing
-  first; if `kiosk-tab` says "no DevTools endpoint", the screen is in fullscreen
+  first; if `display-tab` says "no DevTools endpoint", the screen is in fullscreen
   kiosk mode — `surface home` relaunches the interactive browser.
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
-  `dashboard-kiosk.service` (it was `PartOf` it, which killed it on every URL
+  `dashboard-display.service` (it was `PartOf` it, which killed it on every URL
   change). Don't reintroduce the coupling.
 - **Durable site server** on pve2: `wiki-site.service` (`:8765`, bound
   `127.0.0.1`, gitops-managed) serves `/opt/claude-kiosk-wiki`, pushed by
   `surface push-site DIR`. It's the *persistent* sibling of the ephemeral
-  `surface page` server (`claude-kiosk-www`, :8088) — don't conflate them, and
+  `surface page` server (`claude-display-www`, :8088) — don't conflate them, and
   don't make it `0.0.0.0` (the served wiki is private). Content dir is not
   gitops-managed; only the unit is.
 - **Offline render:** library pages vendor `pages/assets/mermaid.min.js`

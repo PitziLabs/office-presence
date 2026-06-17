@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""kiosk-tab — drive tabs in pve2's persistent office browser over CDP.
+"""display-tab — drive tabs in pve2's persistent office browser over CDP.
 
 The office display runs ONE long-lived Chromium (full UI, openbox) launched by
-dashboard-kiosk.sh in `browser` mode with a DevTools endpoint bound to
+dashboard-display.sh in `browser` mode with a DevTools endpoint bound to
 127.0.0.1:9222. This tool opens/focuses/lists/closes tabs in that running
 instance over the Chrome DevTools Protocol — it never restarts the browser, so
-tabs the user opened by hand survive. It replaces the old `kiosk-show URL`
+tabs the user opened by hand survive. It replaces the old `display-show URL`
 restart-the-whole-process model for everyday "put this on the screen" work.
 
 `surface` (the workstation CLI) calls this over SSH. It's also the executor for
-the dashboard-refresh.timer (`kiosk-tab refresh-home`).
+the dashboard-refresh.timer (`display-tab refresh-home`).
 
 Subcommands:
   open URL          Open URL in a new tab and bring it to the front.
@@ -39,25 +39,25 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# DevTools endpoint — must match the flags in dashboard-kiosk.sh.
+# DevTools endpoint — must match the flags in dashboard-display.sh.
 CDP_HOST = "127.0.0.1"
 CDP_PORT = 9222
 CDP_BASE = f"http://{CDP_HOST}:{CDP_PORT}"
 
 # The household dashboard is the persistent "home" tab. Identify it by URL
 # prefix (the loaded URL may pick up a trailing fragment/redirect). Keep
-# HOME_URL in sync with kiosk-show's DASHBOARD_URL.
-HOME_URL = "http://homeassistant.local:8123/dashboard-kiosk/home"
-HOME_PREFIX = "http://homeassistant.local:8123/dashboard-kiosk"
+# HOME_URL in sync with display-show's DASHBOARD_URL.
+HOME_URL = "http://homeassistant.local:8123/dashboard-home/home"
+HOME_PREFIX = "http://homeassistant.local:8123/dashboard-home"
 
-# Dedicated profile dir — must match dashboard-kiosk.sh. A non-default
+# Dedicated profile dir — must match dashboard-display.sh. A non-default
 # --user-data-dir is what lets the DevTools port attach (Chromium refuses
 # remote debugging against the default profile dir); it's also what makes the
 # `chromium URL` single-instance fallback land a new tab in THIS browser.
-PROFILE_DIR = "/var/lib/dashboard-kiosk/profile"
+PROFILE_DIR = "/var/lib/dashboard-display/profile"
 
 # Env for spawning the browser as the fallback tab-opener (same X session the
-# dashboard-kiosk.service xinit owns).
+# dashboard-display.service xinit owns).
 CHROME_ENV = {
     "DISPLAY": ":0",
     "XAUTHORITY": "/root/.Xauthority",
@@ -65,15 +65,15 @@ CHROME_ENV = {
 }
 
 # Browser binary for the single-instance fallback opener — prefer Google Chrome
-# (it's what dashboard-kiosk.sh launches), fall back to Chromium. Order must
-# match dashboard-kiosk.sh's BROWSER resolution.
+# (it's what dashboard-display.sh launches), fall back to Chromium. Order must
+# match dashboard-display.sh's BROWSER resolution.
 BROWSER_BINS = ("google-chrome-stable", "google-chrome", "chromium", "chromium-browser")
 
 HTTP_TIMEOUT = 4
 
 
 def die(msg: str, code: int = 1) -> "NoReturn":  # type: ignore[name-defined]
-    sys.stderr.write(f"kiosk-tab: {msg}\n")
+    sys.stderr.write(f"display-tab: {msg}\n")
     raise SystemExit(code)
 
 
@@ -102,7 +102,7 @@ def require_browser() -> None:
     if not browser_up(retries=3):
         die(
             f"no DevTools endpoint on {CDP_BASE} — the office display is not in "
-            "the interactive browser. Switch it with `kiosk-show --dashboard` "
+            "the interactive browser. Switch it with `display-show --dashboard` "
             "(or `surface home`), then retry.",
             code=3,
         )
@@ -154,10 +154,10 @@ def open_url(url: str, *, focus: bool = True) -> None:
         tid = cdp_new(url)
         if focus and tid:
             cdp_activate(tid)
-        print(f"kiosk-tab: opened {tid or '?'}\t{url}")
+        print(f"display-tab: opened {tid or '?'}\t{url}")
     except (urllib.error.URLError, urllib.error.HTTPError, OSError, ValueError):
         browser_relaunch(url)
-        print(f"kiosk-tab: opened (relaunch)\t{url}")
+        print(f"display-tab: opened (relaunch)\t{url}")
 
 
 def find_home() -> dict | None:
@@ -172,10 +172,10 @@ def focus_home() -> None:
     t = find_home()
     if t:
         cdp_activate(t["id"])
-        print("kiosk-tab: home — focused the dashboard tab")
+        print("display-tab: home — focused the dashboard tab")
     else:
         open_url(HOME_URL)
-        print("kiosk-tab: home — opened the dashboard tab")
+        print("display-tab: home — opened the dashboard tab")
 
 
 def list_tabs() -> None:
@@ -189,7 +189,7 @@ def list_tabs() -> None:
 def close_tab(target_id: str) -> None:
     require_browser()
     cdp_close(target_id)
-    print(f"kiosk-tab: closed {target_id}")
+    print(f"display-tab: closed {target_id}")
 
 
 def close_origin(prefix: str) -> None:
@@ -202,7 +202,7 @@ def close_origin(prefix: str) -> None:
                 n += 1
             except (urllib.error.URLError, OSError):
                 pass
-    print(f"kiosk-tab: closed {n} tab(s) under {prefix}")
+    print(f"display-tab: closed {n} tab(s) under {prefix}")
 
 
 # ---- websocket Page.reload (for refresh-home) -------------------------------
@@ -272,23 +272,23 @@ def refresh_home() -> None:
     require_browser()
     t = find_home()
     if not t:
-        print("kiosk-tab: refresh-home — no dashboard tab present, nothing to do")
+        print("display-tab: refresh-home — no dashboard tab present, nothing to do")
         return
     ws_url = t.get("webSocketDebuggerUrl")
     if ws_url:
         try:
             _ws_send_reload(ws_url)
-            print("kiosk-tab: refresh-home — reloaded the dashboard tab")
+            print("display-tab: refresh-home — reloaded the dashboard tab")
             return
         except (OSError, ValueError) as e:
-            sys.stderr.write(f"kiosk-tab: ws reload failed ({e}); reopening tab\n")
+            sys.stderr.write(f"display-tab: ws reload failed ({e}); reopening tab\n")
     # Degraded fallback: close and reopen the dashboard tab via HTTP only.
     try:
         cdp_close(t["id"])
     except (urllib.error.URLError, OSError):
         pass
     open_url(HOME_URL, focus=False)
-    print("kiosk-tab: refresh-home — reopened the dashboard tab")
+    print("display-tab: refresh-home — reopened the dashboard tab")
 
 
 # ---- dispatch ---------------------------------------------------------------
@@ -299,7 +299,7 @@ def main(argv: list[str]) -> int:
     cmd, rest = argv[0], argv[1:]
     if cmd == "open":
         if not rest:
-            die("usage: kiosk-tab open URL")
+            die("usage: display-tab open URL")
         open_url(rest[0])
     elif cmd == "home":
         focus_home()
@@ -307,16 +307,16 @@ def main(argv: list[str]) -> int:
         list_tabs()
     elif cmd == "close":
         if not rest:
-            die("usage: kiosk-tab close ID")
+            die("usage: display-tab close ID")
         close_tab(rest[0])
     elif cmd == "close-origin":
         if not rest:
-            die("usage: kiosk-tab close-origin PREFIX")
+            die("usage: display-tab close-origin PREFIX")
         close_origin(rest[0])
     elif cmd == "refresh-home":
         refresh_home()
     else:
-        die(f"unknown command '{cmd}' — try: kiosk-tab help")
+        die(f"unknown command '{cmd}' — try: display-tab help")
     return 0
 
 
