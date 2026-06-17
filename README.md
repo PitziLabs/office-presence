@@ -9,8 +9,9 @@ The office screen is permanent infrastructure, so this repo is installed onto
 `PATH` and referenced from `~/CLAUDE.md` — local Claude reaches it instantly,
 by name, every session.
 
-> **Private repo on purpose.** The library pages embed internal LAN topology
-> and RFC1918 IPs. Keep this private.
+> **On what's public here.** The library pages embed this homelab's LAN
+> topology and RFC1918 (private, non-routable) addresses by design — a
+> deliberate portfolio choice, not a leak. Nothing here is reachable off the LAN.
 
 ## The two halves
 
@@ -31,8 +32,8 @@ for this workstation; see the `Host pve2` stanza in `~/.ssh/config`), with
 connection multiplexing so the ~6 calls per command share one connection. Set
 `SURFACE_SSH_HOST` to override the target from a box that needs the cluster jump
 host (put any `ProxyJump` in `~/.ssh/config`). The pve2 plumbing lives in
-[`host/`](host/) and is gitops-deployed to pve2 from this repo (private repo →
-pve2 uses a read-only deploy key; bootstrap/cutover in `host/README.md`). The
+[`host/`](host/) and is gitops-deployed to pve2 from this repo (pve2 pulls over
+SSH with a read-only deploy key; bootstrap/cutover in `host/README.md`). The
 display's home tab is still the household HA dashboard — a configured default,
 not a coupling.
 

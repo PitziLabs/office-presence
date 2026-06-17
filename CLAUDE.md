@@ -65,7 +65,10 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
   gitops-managed; only the unit is.
 - **Offline render:** library pages vendor `pages/assets/mermaid.min.js`
   (pinned). Don't switch them back to a CDN import.
-- **Privacy:** pages embed internal IPs — this repo stays **private**.
+- **Privacy:** pages embed this homelab's internal IPs and LAN topology. These
+  are RFC1918 (private, non-routable) addresses, published deliberately as a
+  portfolio piece — public is fine. Don't add anything that *is* sensitive
+  (secrets, public IPs, credentials); those never belong here.
 
 ## The `/surface` skill
 
