@@ -71,12 +71,17 @@ only the unit that serves the latter is.
 *transient* `claude-display-www` (`systemd-run`, :8088) over `/opt/claude-display`,
 wiped by `surface stop` and gone on reboot — right for one-off pages.
 `wiki-site.service` is its durable sibling: a persistent, enabled unit
-(`Restart=always`, `:8765`, bound to **127.0.0.1**) over
+(`Restart=always`, `:80`, bound to **0.0.0.0**) over
 `/opt/claude-kiosk-wiki`, so a *published* site survives reboots and `surface
 stop`. It's a publish target (the professional-endeavors wiki's path #2), pushed
 by `surface push-site`; the content dir persists on disk, so the unit just keeps
-an `http.server` pointed at it. Localhost-only because Chromium loads it from
-this host and the wiki is private (the push itself goes over SSH, not the port).
+an `http.server` pointed at it. **LAN-exposed** as `http://web.lan/` (a Firewalla
+DNS A record points `web.lan` → pve2/192.168.139.7), so pve2 doubles as the
+household's local webserver — this reverses the old localhost-only gate by
+deliberate choice (2026-06-18). Everything served here is therefore readable by
+any device on the LAN; don't push genuinely secret material into the content dir,
+and front it with a reverse proxy if per-site auth is ever needed. The push
+itself still goes over SSH, not the port.
 
 ## Gitops model
 

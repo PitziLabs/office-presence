@@ -54,7 +54,7 @@ link** over a constructed static page; build a page only for something with no U
 surface url   NAME          # a saved favorite (fastest — check `surface list` first) → new tab
 surface show  URL [opts]    # any http(s) URL → new focused tab
 surface page  NAME          # a built library page (offline Mermaid) → new tab
-surface push-site DIR       # publish a static site dir to pve2 (durable, :8765)
+surface push-site DIR       # publish a static site dir to pve2 (durable, http://web.lan/)
 surface home                # focus the household dashboard (home) tab
 ```
 Options: `--open` (xdg-open the snapshot), `--no-snap`, `--settle SECS`, `--port N`.

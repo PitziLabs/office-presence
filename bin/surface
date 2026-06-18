@@ -10,7 +10,7 @@
 #   surface page  NAME [opts]   Serve a library page (pages/) in a new tab.
 #   surface url   NAME [opts]   Open a saved favorite URL (urls.json) in a new tab.
 #   surface show  URL  [opts]   Open any http(s) URL in a new tab.
-#   surface push-site DIR       Publish a static site dir to pve2 (durable, :8765).
+#   surface push-site DIR       Publish a static site dir to pve2 (durable, http://web.lan/).
 #   surface save-url NAME URL [TITLE]   File a URL favorite for fast recall later.
 #   surface list                List library pages + URL favorites.
 #   surface snap  [--open]      Grab the current frame → ./surface-<UTC>.png.
@@ -55,7 +55,7 @@ readonly SNAP_PORT=9999
 # by `surface stop`, and it survives reboots. `surface push-site` syncs into it.
 readonly SITE_CONTENT_DIR="/opt/claude-kiosk-wiki"
 readonly SITE_UNIT="wiki-site.service"
-readonly SITE_PORT=8765
+readonly SITE_PORT=80   # LAN-exposed as http://web.lan/ (Firewalla DNS → pve2)
 
 PORT=8088
 SETTLE=7
@@ -236,7 +236,7 @@ push_site() {  # $1 = local built site dir → durable pve2 server (does NOT tou
     rm -rf ${SITE_CONTENT_DIR}.old
     systemctl is-active --quiet ${SITE_UNIT} || systemctl start ${SITE_UNIT}
   "
-  echo "surface: published — ${SITE_UNIT} serving :${SITE_PORT} (show it: surface url wiki)"
+  echo "surface: published — ${SITE_UNIT} serving on :${SITE_PORT} → http://web.lan/ (show it: surface url wiki)"
 }
 save_url() {  # NAME URL [TITLE...] → add/update a urls.json favorite
   local name="${1:-}" url="${2:-}" title=""

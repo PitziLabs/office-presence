@@ -1,5 +1,5 @@
 [Unit]
-Description=Wiki Site Server (static job-search wiki for the office display, :8765)
+Description=Wiki Site Server (static site for the office display + LAN, :80 / web.lan)
 After=network-online.target
 Wants=network-online.target
 # Durable counterpart to the ephemeral claude-display-www (surface page, :8088):
@@ -10,12 +10,17 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Bind localhost only: Chromium runs on this host and loads via localhost, so
-# nothing off-box needs HTTP access. The wiki is private (comp, the values
-# screen, candid per-target notes) — keeping it off the LAN is the same privacy
-# gate that bars it from GitHub Pages. The content push uses SSH, not this port.
+# Bind 0.0.0.0:80 — exposed to the LAN as http://web.lan/ (Firewalla DNS A
+# record → pve2/192.168.139.7) so pve2 doubles as the household's local
+# webserver. This was a deliberate owner decision (2026-06-18) reversing the
+# old localhost-only gate: it means anything published here (currently a
+# job-search wiki) is readable by every device on 192.168.139.0/24, so don't
+# push genuinely secret material into /opt/claude-kiosk-wiki. python http.server
+# has no auth; front it with a reverse proxy if per-site access control is ever
+# needed. Runs as root (no User=), which is what lets it bind the privileged :80.
+# The content push still uses SSH, not this port.
 ExecStartPre=-/bin/mkdir -p /opt/claude-kiosk-wiki
-ExecStart=/usr/bin/python3 -m http.server 8765 --bind 127.0.0.1 --directory /opt/claude-kiosk-wiki
+ExecStart=/usr/bin/python3 -m http.server 80 --bind 0.0.0.0 --directory /opt/claude-kiosk-wiki
 Restart=always
 RestartSec=5
 

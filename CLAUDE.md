@@ -57,12 +57,20 @@ deploys from there via the gitops loop (see [`host/README.md`](host/README.md)).
 - **Snapshot server** on pve2 (`:9999`) is deliberately decoupled from
   `dashboard-display.service` (it was `PartOf` it, which killed it on every URL
   change). Don't reintroduce the coupling.
-- **Durable site server** on pve2: `wiki-site.service` (`:8765`, bound
-  `127.0.0.1`, gitops-managed) serves `/opt/claude-kiosk-wiki`, pushed by
+- **Durable site server** on pve2: `wiki-site.service` (`:80`, bound
+  `0.0.0.0`, gitops-managed) serves `/opt/claude-kiosk-wiki`, pushed by
   `surface push-site DIR`. It's the *persistent* sibling of the ephemeral
-  `surface page` server (`claude-display-www`, :8088) — don't conflate them, and
-  don't make it `0.0.0.0` (the served wiki is private). Content dir is not
-  gitops-managed; only the unit is.
+  `surface page` server (`claude-display-www`, :8088) — don't conflate them.
+  **LAN-exposed** at `http://web.lan/` (Firewalla DNS A record `web.lan` →
+  pve2/192.168.139.7) so pve2 doubles as the household's local webserver — a
+  deliberate owner decision (2026-06-18) that reversed the old localhost-only
+  privacy gate. Consequence: everything in the content dir is readable by any
+  device on the LAN, so don't push genuinely secret material there (the served
+  job-search wiki is now LAN-visible by choice); `http.server` has no auth —
+  front it with a reverse proxy if per-site access control is ever needed.
+  Content dir is not gitops-managed; only the unit is. The DNS record itself
+  lives on the Firewalla (`/home/pi/.firewalla/config/dnsmasq_local/web_lan.conf`),
+  not in this repo.
 - **Offline render:** library pages vendor `pages/assets/mermaid.min.js`
   (pinned). Don't switch them back to a CDN import.
 - **Privacy:** pages embed this homelab's internal IPs and LAN topology. These

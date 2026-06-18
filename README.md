@@ -18,7 +18,7 @@ by name, every session.
 | Half | Where | What |
 |---|---|---|
 | **Control surface** (this repo) | workstation, on `PATH` | the `surface` CLI + the page library (`pages/`) + the URL library (`urls.json`) |
-| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `display-tab` (open/focus tabs over CDP), `display-show` ((re)launch the browser), `snapshot-server` (`:9999` live frame), `dashboard-display.service` (the runner), `dashboard-refresh.timer` (6h dashboard-tab reload), `wiki-site.service` (durable static-site server, `:8765`); bootstrap in [`host/README.md`](host/README.md) |
+| **Display host plumbing** (`host/`) | pve2, gitops-deployed from this repo | `display-tab` (open/focus tabs over CDP), `display-show` ((re)launch the browser), `snapshot-server` (`:9999` live frame), `dashboard-display.service` (the runner), `dashboard-refresh.timer` (6h dashboard-tab reload), `wiki-site.service` (durable static-site server, LAN-exposed at `http://web.lan/`); bootstrap in [`host/README.md`](host/README.md) |
 
 The display runs **one persistent, full-UI Chromium** (tabs + address bar), not a
 locked kiosk — so the screen can be driven by hand. `surface page/url/show` each
@@ -54,7 +54,7 @@ surface page arch            # serve a library page in a new tab — offline Mer
 surface page network --open  # ...and open the captured frame locally
 surface url nullschool       # open a saved favorite URL in a new tab
 surface show https://…       # open any http(s) URL in a new tab
-surface push-site ./site     # publish a built static site to pve2 (durable, :8765)
+surface push-site ./site     # publish a built static site to pve2 (durable, http://web.lan/)
 surface save-url up https://grafana/d/…  "Uplink 12h"   # file for fast recall
 
 surface snap --open          # grab the current frame → ./surface-<UTC>.png
@@ -118,11 +118,13 @@ view, anything Claude showed once becomes one word next time.
 
 For content too big or too live to be a single library page — a whole built
 static site — `surface push-site DIR` publishes a local build to pve2, where
-the gitops-deployed **`wiki-site.service`** serves it durably on `:8765`
+the gitops-deployed **`wiki-site.service`** serves it durably on `:80`
 (persistent + enabled, so it survives reboots and `surface stop`, unlike the
 ephemeral `surface page` server). The push is a near-atomic swap into
-`/opt/claude-kiosk-wiki` over SSH; the server binds **127.0.0.1** (Chromium
-loads it from pve2 itself, and the content stays off the LAN). Recall it like
+`/opt/claude-kiosk-wiki` over SSH; the server binds **0.0.0.0** and is reachable
+across the LAN at **`http://web.lan/`** (a Firewalla DNS record → pve2), so pve2
+doubles as the household's local webserver. Because the LAN can read it, keep
+genuinely secret material out of the content dir. Recall it on the display like
 any favorite — `surface url wiki`.
 
 The first consumer is the **professional-endeavors** job-search wiki: its
