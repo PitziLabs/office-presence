@@ -38,8 +38,8 @@
     ]
   },
   "wiki": {
-    "url": "http://localhost:8765/",
-    "title": "Professional Endeavors \u2014 job-search wiki (pve2, durable)"
+    "url": "http://localhost/",
+    "title": "Professional Endeavors \u2014 job-search wiki (pve2, durable; LAN: web.lan)"
   },
   "pitzilabs-repos": {
     "url": "https://github.com/orgs/PitziLabs/repositories",
@@ -54,7 +54,7 @@
     "title": "Claude Runner Fleet"
   },
   "interviewing": {
-    "url": "http://localhost:8765/#interviewing-2",
+    "url": "http://localhost/#interviewing-2",
     "title": "Job pipeline \u2014 Interviewing (live)"
   }
 }
